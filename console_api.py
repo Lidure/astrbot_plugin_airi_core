@@ -21,7 +21,7 @@ BOOL_KEYS = frozenset({
     "self_mention_wakeup_enabled", "at_command_suppress_llm_enabled",
     "ignore_official_qq_bots_enabled", "keyword_wakeup_enabled",
     "keyword_wakeup_private_enabled", "mention_tool_enabled", "mute_tool_enabled",
-    "welcome_enabled", "auto_accept_friend_request", "request_approval_enabled",
+    "welcome_enabled", "auto_accept_friend_request", "friend_welcome_enabled", "request_approval_enabled",
     "poke_stats_enabled", "qzone_auto_like_enabled", "qzone_dry_run",
 })
 LIST_KEYS = frozenset({
@@ -218,7 +218,7 @@ def validate_combined_settings(current: dict[str, Any], updates: dict[str, Any])
 def requires_confirmation(current: dict[str, Any], updates: dict[str, Any]) -> bool:
     """Require a second, explicit confirmation before enabling external actions."""
     for key in (
-        "auto_accept_friend_request", "request_approval_enabled",
+        "auto_accept_friend_request", "friend_welcome_enabled", "request_approval_enabled",
         "welcome_enabled", "mute_tool_enabled", "qzone_auto_like_enabled",
     ):
         if updates.get(key) is True and current.get(key) is not True:

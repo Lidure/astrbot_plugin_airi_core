@@ -140,6 +140,7 @@ class ConsoleRuntimeTests(unittest.TestCase):
             plugin.mute_duration_max = 10
             plugin.welcome_enabled = False
             plugin.welcome_message = "old"
+            plugin.friend_welcome_enabled = False
             plugin.auto_accept_friend_request = False
             plugin.request_approval_enabled = False
             plugin.request_approval_qq = ""
@@ -161,6 +162,7 @@ class ConsoleRuntimeTests(unittest.TestCase):
                 "mute_duration_max": 20,
                 "welcome_enabled": True,
                 "welcome_message": "欢迎！",
+                "friend_welcome_enabled": True,
                 "auto_accept_friend_request": True,
                 "request_approval_qq": "123456",
                 "poke_stats_enabled": False,
@@ -190,6 +192,7 @@ class ConsoleRuntimeTests(unittest.TestCase):
             self.assertEqual((plugin.mute_duration_min, plugin.mute_duration_max), (2, 20))
             self.assertTrue(plugin.welcome_enabled)
             self.assertEqual(plugin.welcome_message, "欢迎！")
+            self.assertTrue(plugin.friend_welcome_enabled)
             self.assertTrue(plugin.auto_accept_friend_request)
             self.assertEqual(plugin.request_approval_qq, "123456")
             self.assertFalse(plugin.poke_stats_enabled)

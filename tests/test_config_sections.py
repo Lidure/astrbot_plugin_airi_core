@@ -111,6 +111,15 @@ class GroupedConfigTests(unittest.TestCase):
         self.assertEqual(option(conf, "poke_rank_max_limit"), 75)
         self.assertEqual(option(conf, "qzone_dry_run"), False)
 
+    def test_friend_welcome_is_independent_opt_in(self):
+        conf = {}
+        migrate(conf)
+        self.assertIs(option(conf, "friend_welcome_enabled"), False)
+        self.assertIs(self.schema["request_settings"]["items"]["friend_welcome_enabled"]["default"], False)
+        conf["request_settings"]["friend_welcome_enabled"] = True
+        self.assertIs(option(conf, "friend_welcome_enabled"), True)
+        self.assertIs(option(conf, "auto_accept_friend_request"), False)
+
     def test_unknown_keys_use_legacy_fallback(self):
         conf = {"legacy_other_plugin_field": 10}
         self.assertEqual(option(conf, "legacy_other_plugin_field"), 10)

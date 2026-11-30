@@ -22,6 +22,7 @@ if __package__:
     from .poke_milestones_web import register_milestone_routes
     from .avatar_rank_renderer import render_poke_rank_image
     from .friend_requests import resolve_onebot_call_action
+    from .friend_welcome import FriendWelcomeStore, parse_friend_add_notice
     from .config_sections import PATHS, migrate as migrate_settings, option
     from .console_api import ConsolePokeRanks, register_console_routes
     from .at_command_guard import command_reason, normalized_external_rules
@@ -56,6 +57,7 @@ else:
     from poke_milestones_web import register_milestone_routes
     from avatar_rank_renderer import render_poke_rank_image
     from friend_requests import resolve_onebot_call_action
+    from friend_welcome import FriendWelcomeStore, parse_friend_add_notice
     from config_sections import PATHS, migrate as migrate_settings, option
     from console_api import ConsolePokeRanks, register_console_routes
     from at_command_guard import command_reason, normalized_external_rules
@@ -440,6 +442,7 @@ class Main(Star):
             "welcome_message", "你好！我是 Airi，很高兴加入这个群聊！"
         )
         self.welcome_images = option(self.config, "welcome_images", [])
+        self.friend_welcome_enabled = bool(option(self.config, "friend_welcome_enabled", False))
         self.auto_accept_friend_request = bool(
             option(self.config, "auto_accept_friend_request", False)
         )
@@ -458,6 +461,9 @@ class Main(Star):
         self._onebot_bot = None
         self._onebot_self_id = ""
         self._plugin_data_dir = self._get_plugin_data_dir()
+        self._friend_welcome_store = FriendWelcomeStore(
+            self._plugin_data_dir / "friend_welcome.sqlite3"
+        )
         self._poke_store = PokeStatsStore(self._plugin_data_dir / "poke_stats.json")
         self._console_poke_ranks = ConsolePokeRanks()
         self._poke_milestones = None
@@ -514,6 +520,7 @@ class Main(Star):
             f" | 禁言工具: {'启用' if self.mute_tool_enabled else '未启用'}"
             f" | 时长范围: {self.mute_duration_min}~{self.mute_duration_max} 分钟"
             f" | 入群欢迎: {'启用' if self.welcome_enabled else '未启用'}"
+            f" | 新好友帮助: {'启用' if self.friend_welcome_enabled else '未启用'}"
             f" | 自动同意好友: {'启用' if self.auto_accept_friend_request else '未启用'}"
             f" | 人工审批: {'启用' if self.request_approval_enabled else '未启用'}"
             f" | 审批QQ: {self.request_approval_qq or '未配置'}"
@@ -547,6 +554,7 @@ class Main(Star):
                 "welcome_message": "你好！我是 Airi，很高兴加入这个群聊！",
                 "welcome_images": [],
                 "auto_accept_friend_request": False,
+                "friend_welcome_enabled": False,
                 "request_approval_enabled": False,
                 "request_approval_qq": "",
                 "poke_stats_enabled": True,
@@ -714,6 +722,7 @@ class Main(Star):
             self.welcome_enabled = bool(option(self.config, "welcome_enabled", False))
             self.welcome_message = str(option(self.config, "welcome_message", "") or "")
             self.auto_accept_friend_request = bool(option(self.config, "auto_accept_friend_request", False))
+            self.friend_welcome_enabled = bool(option(self.config, "friend_welcome_enabled", False))
             self.request_approval_enabled = bool(option(self.config, "request_approval_enabled", False))
             self.request_approval_qq = str(option(self.config, "request_approval_qq", "") or "").strip()
             self.poke_stats_enabled = bool(option(self.config, "poke_stats_enabled", True))
@@ -1501,6 +1510,30 @@ class Main(Star):
 
         event.set_extra("airi_mention_target", None)
 
+    async def _welcome_new_friend(self, event: AstrMessageEvent, raw_message: dict):
+        pair = parse_friend_add_notice(raw_message)
+        if not pair or not self.friend_welcome_enabled:
+            return
+        bot_id, user_id = pair
+        # The adapter routes a private event to get_sender_id(). Cross-check
+        # those values before claiming so a malformed notice cannot misroute.
+        if (event.get_platform_name() != "aiocqhttp" or not event.is_private_chat()
+                or event.get_group_id() or str(event.get_self_id()) != bot_id
+                or str(event.get_sender_id()) != user_id):
+            return
+        event.should_call_llm(True)
+        try:
+            # /help and group welcome already use the same text/image chain.
+            # Build first; an empty or invalid help message consumes no claim.
+            async for result in self._send_welcome(event):
+                claimed = await asyncio.to_thread(self._friend_welcome_store.claim, bot_id, user_id)
+                if claimed:
+                    await event.send(result)
+        except Exception:
+            # No automatic retry after an ambiguous send; persistent claim
+            # deliberately prioritizes avoiding duplicate welcomes.
+            logger.exception("新好友帮助发送或去重记录失败；不会自动重试已认领的欢迎消息。")
+
     @filter.event_message_type(filter.EventMessageType.ALL)
     async def on_notice_event(self, event: AstrMessageEvent):
         raw_message = event.message_obj.raw_message
@@ -1508,6 +1541,10 @@ class Main(Star):
             return
 
         if raw_message.get("post_type") != "notice":
+            return
+
+        if raw_message.get("notice_type") == "friend_add":
+            await self._welcome_new_friend(event, raw_message)
             return
 
         poke = parse_bot_poke_notice(raw_message)
