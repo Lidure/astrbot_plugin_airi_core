@@ -645,15 +645,18 @@ def test_friend_welcome_opt_in(browser: Browser, url: str):
         accept(frame)
         frame.wait_for_function("qa.state().settings.friend_welcome_enabled")
         latest(frame, "console/settings", confirm_side_effects=True, settings={"friend_welcome_enabled": True})
-        expect(save).to_be_enabled()
+        expect(welcome).to_be_enabled()
+        expect(save).to_be_disabled()  # Clean form after successful save.
         refresh(frame)
         expect(welcome).to_be_checked()
         welcome.uncheck()
         save.click()
         frame.wait_for_function("!qa.state().settings.friend_welcome_enabled")
         expect(frame.locator("#confirm-dialog")).not_to_be_visible()
-        latest(frame, "console/settings", settings={"friend_welcome_enabled": False})
+        latest(frame, "console/settings", confirm_side_effects=False, settings={"friend_welcome_enabled": False})
+        expect(welcome).to_be_enabled()
         expect(welcome).not_to_be_checked()
+        expect(save).to_be_disabled()
 
 
 def test_navigation_rank_identity_and_desktop_layout(browser: Browser, url: str):
