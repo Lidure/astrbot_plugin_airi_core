@@ -240,7 +240,7 @@ tbody tr:hover {background: var(--panel2)}
         <div class="check-grid"><label class="check"><input type="checkbox" data-key="welcome_enabled"><span><strong>启用入群欢迎消息</strong><small>仅在 Bot 自己加入群聊时触发。</small></span></label></div>
         <div class="field full" style="margin-top:14px"><label for="welcome-message">欢迎消息内容</label><textarea id="welcome-message" data-key="welcome_message" maxlength="2000"></textarea></div>
         <div class="field full"><span>已配置欢迎图片</span><div class="notice" id="welcome-images">正在读取图片列表…</div></div>
-        <div class="form-foot"><span class="help">欢迎文本和开关保存后立即生效。</span><button class="btn primary" type="submit" disabled>保存欢迎设置</button></div>
+        <div class="form-foot"><span class="help">帮助内容也供 /help 和首次新好友欢迎使用；保存后立即生效。</span><button class="btn primary" type="submit" disabled>保存欢迎设置</button></div>
       </form>
     </section>
 
@@ -250,6 +250,7 @@ tbody tr:hover {background: var(--panel2)}
         <div class="notice warning">自动同意好友申请会直接通过新好友请求；人工审批会向指定 QQ 发送私聊通知。两项功能可以按需组合，但自动同意优先处理好友申请。</div>
         <div class="check-grid">
           <label class="check"><input type="checkbox" data-key="auto_accept_friend_request"><span><strong>自动同意好友申请</strong><small>仅支持 OneBot / aiocqhttp 好友申请事件。</small></span></label>
+          <label class="check"><input type="checkbox" data-key="friend_welcome_enabled"><span><strong>首次新好友自动发送帮助</strong><small>成功添加后发送一次 /help（文字及图片），跨重启去重，不补发旧好友。</small></span></label>
           <label class="check"><input type="checkbox" data-key="request_approval_enabled"><span><strong>启用好友 / 群邀请人工审批</strong><small>将待审批请求通知给指定 QQ。</small></span></label>
         </div>
         <div class="field" style="margin-top:15px"><label for="approval-qq">审批管理员 QQ</label><input id="approval-qq" type="text" inputmode="numeric" data-key="request_approval_qq" placeholder="输入 QQ 号"><small>接收通知并可使用 /同意申请 A001、/拒绝申请 A001 执行审批；WebUI 审批由已登录的 AstrBot 管理员执行。</small></div>
@@ -696,7 +697,7 @@ tbody tr:hover {background: var(--panel2)}
   }
   function needsConfirmation(updates) {
     const current = state.settings;
-    for (const key of ["auto_accept_friend_request", "request_approval_enabled", "welcome_enabled", "mute_tool_enabled", "qzone_auto_like_enabled"]) {
+    for (const key of ["auto_accept_friend_request", "friend_welcome_enabled", "request_approval_enabled", "welcome_enabled", "mute_tool_enabled", "qzone_auto_like_enabled"]) {
       if (updates[key] === true && current[key] !== true) return true;
     }
     const enabled = updates.qzone_auto_like_enabled ?? current.qzone_auto_like_enabled;
@@ -779,6 +780,7 @@ tbody tr:hover {background: var(--panel2)}
       ["LLM 禁言工具", state.settings.mute_tool_enabled],
       ["入群欢迎", state.settings.welcome_enabled],
       ["好友申请自动同意", state.settings.auto_accept_friend_request],
+      ["新好友自动帮助", state.settings.friend_welcome_enabled],
       ["Poke 统计", state.settings.poke_stats_enabled],
       ["QQ 空间自动扫描", q.enabled]
     ];

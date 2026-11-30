@@ -47,7 +47,7 @@ MOCK_SDK = r"""
       keyword_wakeup_group_whitelist:[], keyword_wakeup_user_whitelist:[],
       mention_tool_enabled:true, mute_tool_enabled:false,
       mute_duration_min:1, mute_duration_max:10, welcome_enabled:false,
-      welcome_message:"你好！", welcome_images:[], auto_accept_friend_request:false,
+      welcome_message:"你好！", welcome_images:[], auto_accept_friend_request:false, friend_welcome_enabled:false,
       request_approval_enabled:false, request_approval_qq:"",
       poke_stats_enabled:true, poke_rank_max_limit:100,
       qzone_auto_like_enabled:true, qzone_poll_interval_sec:300,
@@ -143,7 +143,7 @@ MOCK_SDK = r"""
           milestones.rules=milestones.rules.filter(row=>row.id!==body.id); break;
         case "console/settings":
           for(const key of ["mute_tool_enabled","welcome_enabled","auto_accept_friend_request",
-              "request_approval_enabled","qzone_auto_like_enabled"])
+              "friend_welcome_enabled","request_approval_enabled","qzone_auto_like_enabled"])
             rejectUnconfirmed(!(body.settings[key]===true&&state.settings[key]!==true)
               ||body.confirm_side_effects===true);
           Object.assign(state.settings,body.settings);
@@ -627,6 +627,38 @@ def test_other_side_effects_and_preserved_draft(browser: Browser, url: str):
         latest(frame, "console/qzone/scan", confirm_side_effects=True)
 
 
+def test_friend_welcome_opt_in(browser: Browser, url: str):
+    with fixture_page(browser, url) as (_, frame):
+        nav(frame, "requests")
+        welcome = frame.locator('[data-key="friend_welcome_enabled"]')
+        save = frame.locator('form[data-section="request_settings"] button[type="submit"]')
+        expect(welcome).to_be_enabled()
+        expect(welcome).not_to_be_checked()
+        welcome.check()
+        save.click()
+        expect_confirmation(frame, 0)
+        cancel(frame)
+        expect(welcome).to_be_checked()
+        assert frame.evaluate("qa.state().settings.friend_welcome_enabled") is False
+        save.click()
+        expect_confirmation(frame, 0)
+        accept(frame)
+        frame.wait_for_function("qa.state().settings.friend_welcome_enabled")
+        latest(frame, "console/settings", confirm_side_effects=True, settings={"friend_welcome_enabled": True})
+        expect(welcome).to_be_enabled()
+        expect(save).to_be_disabled()  # Clean form after successful save.
+        refresh(frame)
+        expect(welcome).to_be_checked()
+        welcome.uncheck()
+        save.click()
+        frame.wait_for_function("!qa.state().settings.friend_welcome_enabled")
+        expect(frame.locator("#confirm-dialog")).not_to_be_visible()
+        latest(frame, "console/settings", confirm_side_effects=False, settings={"friend_welcome_enabled": False})
+        expect(welcome).to_be_enabled()
+        expect(welcome).not_to_be_checked()
+        expect(save).to_be_disabled()
+
+
 def test_navigation_rank_identity_and_desktop_layout(browser: Browser, url: str):
     for width in (1100, 1450):
         with fixture_page(browser, url, width) as (page, frame):
@@ -661,6 +693,7 @@ TESTS = (
     test_new_rule_transport_failure_reconciles_before_retry,
     test_unavailable_controls_and_refresh_recovery,
     test_other_side_effects_and_preserved_draft,
+    test_friend_welcome_opt_in,
     test_navigation_rank_identity_and_desktop_layout,
 )
 

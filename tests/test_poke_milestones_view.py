@@ -40,7 +40,7 @@ class AiriControlCenterViewTests(unittest.TestCase):
             "keyword_wakeup_group_whitelist", "keyword_wakeup_user_whitelist",
             "mention_tool_enabled", "mute_tool_enabled", "mute_duration_min",
             "mute_duration_max", "welcome_enabled", "welcome_message",
-            "auto_accept_friend_request", "request_approval_enabled",
+            "auto_accept_friend_request", "friend_welcome_enabled", "request_approval_enabled",
             "request_approval_qq", "poke_stats_enabled", "poke_rank_max_limit",
             "qzone_auto_like_enabled", "qzone_poll_interval_sec",
             "qzone_max_likes_per_cycle", "qzone_dry_run", "qzone_owner_qq",

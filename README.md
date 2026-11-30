@@ -10,7 +10,7 @@
 
 <p>
   <a href="https://github.com/Lidure/astrbot_plugin_airi_core/actions/workflows/tests.yml"><img src="https://github.com/Lidure/astrbot_plugin_airi_core/actions/workflows/tests.yml/badge.svg" alt="Tests" /></a>
-  <img src="https://img.shields.io/badge/version-v1.5.0-f08aab?style=flat" alt="Version v1.5.0" />
+  <img src="https://img.shields.io/badge/version-v1.5.1-f08aab?style=flat" alt="Version v1.5.1" />
   <img src="https://img.shields.io/badge/Python-3.10%20%7C%203.12-5575ad?style=flat" alt="Python 3.10 / 3.12 CI" />
   <img src="https://img.shields.io/badge/AstrBot-Plugin-805ad5?style=flat" alt="AstrBot Plugin" />
   <img src="https://img.shields.io/badge/OneBot-v11-49a6a6?style=flat" alt="OneBot v11" />
@@ -39,7 +39,7 @@
 | **💬 AI 对话与互动** | 支持 `@Bot`、关键词唤醒、群/私聊白名单；自动识别 QQ 官Bot；跨节点的 `@Bot 命令` 只回复命令、不额外唤醒 LLM |
 | **🛡️ 群管理** | 可选 LLM 群禁言工具，自定义允许的禁言时长；禁言需要相应群管理权限 |
 | **🎉 入群欢迎** | Bot 加入新群后发送自定义欢迎文字与图片；`/help` 可发送同一组欢迎内容 |
-| **📮 好友申请与群邀请** | 自动同意好友申请，或将好友/群邀请交给指定 QQ 私聊审批 |
+| **📮 好友申请与群邀请** | 自动同意好友申请，或将好友/群邀请交给指定 QQ 私聊审批；可选新好友帮助 |
 | **👆 戳一戳排行榜** | 统计群友戳 Bot 的次数，生成带头像的日榜、历史榜、全局榜及跨群榜 |
 | **Poke 里程碑** | 在统一控制中心配置每日次数阈值、随机浮动、自动禁言和可选 LLM 场景回复 |
 | **💗 QQ 空间自动点赞** | 定时扫描好友新说说，队列持久化、限速点赞、状态二次核验、断点续处理 |
@@ -118,6 +118,8 @@
 个人群榜与群排行需要在相应群聊中使用。每日统计日以**服务器本地时间 04:00** 切换，历史累计榜不会在凌晨清零。
 
 ### 好友申请与群邀请
+
+可在此分组独立开启「新好友自动发送帮助」（默认关闭）。收到 OneBot v11 好友添加成功（`friend_add`）通知后，插件向新好友私聊发送与 `/help` 相同的文字和图片，不受入群欢迎开关影响。每个 Bot 与好友 QQ 组合持久化去重；已有好友不会被批量补发。为防止重复消息，已认领的发送即使失败也不会自动重试。此功能要求接入端实际报告好友添加成功通知。
 
 | 命令 | 说明 |
 | :--- | :--- |
@@ -218,7 +220,7 @@ ww帮助
 | 💬 AI 对话与互动 | @Bot 唤醒；跨节点命令免LLM；忽略QQ官Bot；群/私聊关键词与独立白名单 | @开启、命令免LLM和官Bot过滤开启；关键词开关默认关闭 |
 | 🛡️ 群管理与禁言 | LLM 禁言工具；最短/最长禁言时间 | 禁言关闭 |
 | 🎉 入群欢迎 | 欢迎开关；文字；图片 | 关闭 |
-| 📮 好友申请与群邀请 | 自动同意好友；人工审批；审批 QQ | 关闭 |
+| 📮 好友申请与群邀请 | 自动同意好友；新好友帮助；人工审批；审批 QQ | 关闭 |
 | 👆 戳一戳与排行榜 | Poke 统计；单次排行上限 | 统计开启 |
 | 💗 QQ 空间自动点赞 | 自动点赞开关；扫描间隔；每轮数量；高级设置 | 关闭 |
 
@@ -384,6 +386,7 @@ sudo apt install -y fonts-noto-cjk
 
 | 版本 | 重点改进 |
 | :--- | :--- |
+| **v1.5.1** | 新增新好友帮助：收到好友添加成功通知后发送一次现有帮助内容，支持持久化去重、独立开关与开启确认。 |
 | **v1.5.0** | 重构桌面端原生控制中心；修复 AstrBot iframe 沙箱内确认操作与刷新后自动禁言开关锁定，改进配置草稿、状态同步及失败恢复；新增真实 Chromium 浏览器回归测试 |
 | **v1.4.2** | 管理控制中心 Poke 排行显示 QQ 昵称、完整 QQ 号、群名称和完整群号；按需读取并缓存名称 |
 | **v1.4.1** | 新增常驻 Airi 控制中心，统一管理插件可视化配置、状态、好友/群邀请审批、Poke 排行与里程碑、QQ 空间扫描；保存后即时应用，危险操作二次确认 |

@@ -148,12 +148,18 @@
   "request_settings": {
     "type": "object",
     "description": "好友申请与群邀请",
-    "hint": "自动同意好友，或由指定管理员人工审批。",
+    "hint": "自动同意好友、首次好友帮助，或由指定管理员人工审批。",
     "items": {
       "auto_accept_friend_request": {
         "type": "bool",
         "description": "自动同意好友申请",
         "hint": "开启后，收到 OneBot (aiocqhttp) 好友申请时直接调用 set_friend_add_request 自动同意。开启后好友申请不会再进入人工审批；群邀请仍可人工审批。",
+        "default": false
+      },
+      "friend_welcome_enabled": {
+        "type": "bool",
+        "description": "首次新好友自动发送帮助",
+        "hint": "成功添加新好友后发送一次 /help 的文字和图片。按 Bot QQ 与好友 QQ 持久化去重，不向已有好友补发。仅支持 aiocqhttp friend_add 通知。",
         "default": false
       },
       "request_approval_enabled": {

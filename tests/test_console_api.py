@@ -120,6 +120,13 @@ class ConsoleApiTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_combined_settings({"request_approval_qq": "", "request_approval_enabled": False}, {"request_approval_enabled": True})
 
+    def test_friend_welcome_requires_confirmation_when_enabled(self):
+        self.assertEqual(validate_settings({"friend_welcome_enabled": True}), {"friend_welcome_enabled": True})
+        with self.assertRaises(ValueError):
+            validate_settings({"friend_welcome_enabled": "true"})
+        self.assertTrue(requires_confirmation({"friend_welcome_enabled": False}, {"friend_welcome_enabled": True}))
+        self.assertFalse(requires_confirmation({"friend_welcome_enabled": True}, {"friend_welcome_enabled": False}))
+
     def test_side_effects_require_explicit_confirmation(self):
         current = {"auto_accept_friend_request": False, "qzone_auto_like_enabled": False, "qzone_dry_run": False}
         self.assertTrue(requires_confirmation(current, {"auto_accept_friend_request": True}))
