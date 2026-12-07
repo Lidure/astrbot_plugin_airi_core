@@ -24,7 +24,7 @@ MOCK_SDK = r"""
   const copy = v => structuredClone(v);
   const defaultRule = {
     id: "r1", name: "第一条规则", target: 30, tolerance: 2,
-    mute_minutes: 1, enabled: false, llm_enabled: false, prompt: ""
+    scope: "daily", mute_seconds: 60, enabled: false, llm_enabled: false, prompt: "", message_enabled: false, message: ""
   };
   const milestones = {enabled: false, rules: [defaultRule], history: [
     {id:"history-r1",created_at:"2026-11-27T18:30:01+08:00", group_id:"1122334455",
@@ -379,7 +379,7 @@ def test_rule_editor_and_destructive_confirmation(browser: Browser, url: str):
         expect(editor).to_be_visible()
         expect(editor.locator('[name="target"]')).to_have_value("30")
         expect(editor.locator('[name="tolerance"]')).to_have_value("2")
-        expect(editor.locator('[name="mute_minutes"]')).to_have_value("1")
+        expect(editor.locator('[name="mute_seconds"]')).to_have_value("60")
         rule_name = "规则 <img src=x onerror=alert(1)>"
         editor.locator('[name="name"]').fill(rule_name)
         editor.locator('[name="enabled"]').uncheck()
@@ -410,7 +410,7 @@ def test_rule_editor_and_destructive_confirmation(browser: Browser, url: str):
         frame.locator('[data-edit="r2"]').click()
         expect(editor).to_be_visible()
         editor.locator('[name="name"]').fill("失败重试规则")
-        editor.locator('[name="mute_minutes"]').fill("5")
+        editor.locator('[name="mute_seconds"]').fill("5")
         frame.evaluate("qa.failNext('poke-milestones/rules/save','status')")
         old_count = len(posts(frame))
         frame.locator("#milestone-save").click()
@@ -419,15 +419,15 @@ def test_rule_editor_and_destructive_confirmation(browser: Browser, url: str):
         expect(editor).to_be_visible()
         expect(frame.locator("#milestone-form-error")).to_be_visible()
         expect(editor.locator('[name="name"]')).to_have_value("失败重试规则")
-        expect(editor.locator('[name="mute_minutes"]')).to_have_value("5")
+        expect(editor.locator('[name="mute_seconds"]')).to_have_value("5")
         expect(frame.locator("#milestone-save")).to_be_enabled()
-        assert frame.evaluate("qa.milestones().rules.find(r=>r.id==='r2').mute_minutes") == 1
+        assert frame.evaluate("qa.milestones().rules.find(r=>r.id==='r2').mute_seconds") == 60
         frame.locator("#milestone-save").click()
         expect_confirmation(frame, old_count + 1)
         accept(frame)
         expect(editor).not_to_be_visible()
         expect(frame.locator("#milestone-rules")).to_contain_text("失败重试规则")
-        latest(frame, "poke-milestones/rules/save", id="r2", mute_minutes=5,
+        latest(frame, "poke-milestones/rules/save", id="r2", mute_seconds=5,
                enabled=True, confirm_side_effects=True)
 
         delete = frame.locator('[data-delete="r2"]')
@@ -442,6 +442,40 @@ def test_rule_editor_and_destructive_confirmation(browser: Browser, url: str):
         accept(frame)
         expect(delete).not_to_be_visible()
         latest(frame, "poke-milestones/rules/delete", id="r2")
+
+
+def test_scoped_presets_and_optional_actions(browser: Browser, url: str):
+    with fixture_page(browser, url) as (_, frame):
+        poke_ready(frame)
+        editor = frame.locator("#milestone-dialog")
+        frame.locator("#milestone-add").click()
+        editor.locator("#rule-preset").select_option("100")
+        expect(editor.locator('[name="scope"]')).to_have_value("total")
+        expect(editor.locator('[name="target"]')).to_have_value("100")
+        expect(editor.locator('[name="tolerance"]')).to_have_value("0")
+        expect(editor.locator('[name="mute_enabled"]')).not_to_be_checked()
+        expect(editor.locator('[name="mute_seconds"]')).not_to_be_visible()
+        expect(editor.locator('[name="llm_enabled"]')).to_be_checked()
+        expect(editor.locator('[name="enabled"]')).not_to_be_checked()
+        editor.locator('[name="llm_enabled"]').uncheck()
+        frame.locator("#milestone-save").click()
+        expect(frame.locator("#milestone-form-error")).to_be_visible()
+        assert not posts(frame)
+        editor.locator('[name="message_enabled"]').check()
+        editor.locator('[name="message"]').fill("百戳达人 {count}")
+        frame.locator("#milestone-save").click()
+        expect(editor).not_to_be_visible()
+        latest(frame, "poke-milestones/rules/save", scope="total", target=100, tolerance=0,
+               mute_seconds=0, enabled=False, message_enabled=True, message="百戳达人 {count}")
+        expect(frame.locator("#milestone-rules")).to_contain_text("历史累计")
+        expect(frame.locator("#milestone-rules")).to_contain_text("不禁言")
+        frame.locator('[data-edit="r2"]').click()
+        expect(editor.locator('[name="message"]')).to_have_value("百戳达人 {count}")
+        editor.locator('[name="mute_enabled"]').check()
+        editor.locator('[name="mute_seconds"]').fill("10")
+        frame.locator("#milestone-save").click()
+        expect(editor).not_to_be_visible()
+        latest(frame, "poke-milestones/rules/save", mute_seconds=10, scope="total")
 
 
 def test_new_rule_transport_failure_reconciles_before_retry(browser: Browser, url: str):
@@ -474,7 +508,7 @@ def test_new_rule_transport_failure_reconciles_before_retry(browser: Browser, ur
         # deliberate retry safe while preserving all draft fields.
         frame.locator("#milestone-add").click()
         editor.locator('[name="name"]').fill("提交前连接失败")
-        editor.locator('[name="mute_minutes"]').fill("3")
+        editor.locator('[name="mute_seconds"]').fill("3")
         frame.evaluate("qa.failNext('poke-milestones/rules/save','throw')")
         save.click()
         expect(reconcile).to_be_visible()
@@ -486,7 +520,7 @@ def test_new_rule_transport_failure_reconciles_before_retry(browser: Browser, ur
         expect(editor).to_be_visible()
         expect(save).to_be_enabled()
         expect(editor.locator('[name="name"]')).to_have_value("提交前连接失败")
-        expect(editor.locator('[name="mute_minutes"]')).to_have_value("3")
+        expect(editor.locator('[name="mute_seconds"]')).to_have_value("3")
         save.click()
         expect(editor).not_to_be_visible()
         expect(frame.locator("#milestone-rules")).to_contain_text("提交前连接失败")
@@ -690,6 +724,7 @@ TESTS = (
     test_refresh_unlocks_global,
     test_global_confirmation_cancel_success_and_retry,
     test_rule_editor_and_destructive_confirmation,
+    test_scoped_presets_and_optional_actions,
     test_new_rule_transport_failure_reconciles_before_retry,
     test_unavailable_controls_and_refresh_recovery,
     test_other_side_effects_and_preserved_draft,

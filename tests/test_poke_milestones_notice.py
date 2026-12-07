@@ -31,6 +31,8 @@ class Notice:
         self.set_extra = self.extra.__setitem__
         self.get_extra = self.extra.get
         self.request_llm = Mock(side_effect=lambda **kw: types.SimpleNamespace(**kw))
+        self.plain_result = Mock(side_effect=lambda text: text)
+        self.send = AsyncMock()
 
 
 class PokeNoticeTests(unittest.IsolatedAsyncioTestCase):
@@ -140,7 +142,7 @@ class PokeNoticeTests(unittest.IsolatedAsyncioTestCase):
         self.event.bot.call_action.side_effect = [
             {"status": "ok", "retcode": 0, "data": [
                 {"group_id": 100, "user_id": 300, "role": "admin"},
-                {"group_id": 100, "user_id": 200, "role": "member"},
+                {"group_id": 100, "user_id": 200, "role": "member", "shut_up_timestamp": 0},
             ]}, {"status": "ok", "retcode": 0},
         ]
         self.store.save_rule({**self.rule, "llm_enabled": False})
@@ -194,7 +196,7 @@ class PokeNoticeTests(unittest.IsolatedAsyncioTestCase):
                             "shut_up_timestamp": int(time.time()) + 60}
         ]
         reply, = await self.poke()
-        self.assertIn("1 分钟", reply.prompt)
+        self.assertIn("60 秒", reply.prompt)
         self.assertEqual(self.store.snapshot()["history"][0]["status"], "success")
         self.event.bot.call_action.assert_awaited_with(
             "get_group_member_info", group_id=100, user_id=200, self_id="300", no_cache=True
@@ -245,3 +247,102 @@ class PokeNoticeTests(unittest.IsolatedAsyncioTestCase):
         await self.poke()
         self.event.bot.call_action.assert_not_awaited()
         self.event.request_llm.assert_not_called()
+
+    async def test_total_100_pure_llm_without_onebot_privilege(self):
+        self.store.save_rule({**self.rule, "scope": "total", "target": 100, "mute_seconds": 0})
+        for _ in range(99):
+            self.plugin._poke_store.record("100", "200")
+        reply, = await self.poke()
+        self.assertIn("累计第 100 次", reply.prompt)
+        self.assertNotIn("已被自动禁言", reply.prompt)
+        self.event.bot.call_action.assert_not_awaited()
+        self.assertEqual(self.store.snapshot()["history"][0]["llm_status"], "submitted")
+        self.assertEqual(await self.poke(), [])
+
+    async def test_nonadmin_mixed_mute_and_pure_fixed_rules(self):
+        self.store.save_rule(dict(name="纪念", target=1, tolerance=0, mute_seconds=0,
+                                  message_enabled=True, message="{rule_name}：{count}/{target} {scope}"))
+        self.actions("member", "member")
+        self.assertEqual(await self.poke(), [])
+        self.event.send.assert_awaited_once_with("纪念：1/1 每日")
+        self.event.request_llm.assert_not_called()
+        self.assertEqual([c.args[0] for c in self.event.bot.call_action.await_args_list], ["get_group_member_list"])
+        self.assertEqual(self.store.snapshot()["history"][0]["fixed_status"], "sent")
+
+    async def test_exact_seconds_and_coalesced_replies(self):
+        self.store.save_rule({**self.rule, "mute_seconds": 1})
+        self.store.save_rule(dict(name="10秒", target=1, tolerance=0, mute_seconds=10,
+                                  message_enabled=True, message="十秒", llm_enabled=True, prompt="长"))
+        self.store.save_rule(dict(name="纯文字", target=1, tolerance=0, mute_seconds=0,
+                                  message_enabled=True, message="不应重复发"))
+        self.actions("admin", "member")
+        reply, = await self.poke()
+        self.assertIn("10 秒", reply.prompt)
+        self.event.send.assert_awaited_once_with("十秒")
+        self.assertEqual(self.event.bot.call_action.await_args.kwargs["duration"], 10)
+        self.assertEqual(self.event.request_llm.call_count, 1)
+
+    async def test_short_mute_empty_readback_is_unknown(self):
+        self.store.save_rule({**self.rule, "mute_seconds": 1})
+        members = [{"group_id": 100, "user_id": 300, "role": "admin"},
+                   {"group_id": 100, "user_id": 200, "role": "member", "shut_up_timestamp": 0}]
+        self.event.bot.call_action.side_effect = [members, None,
+            {"group_id": 100, "user_id": 200, "shut_up_timestamp": 0}]
+        self.assertEqual(await self.poke(), [])
+        self.assertEqual(self.event.bot.call_action.await_args_list[1].kwargs["duration"], 1)
+        self.assertEqual(self.store.snapshot()["history"][0]["status"], "unknown")
+        self.assertEqual(await self.poke(), [])
+        self.assertEqual(self.event.bot.call_action.await_count, 3)
+
+    async def test_existing_longer_mute_not_shortened(self):
+        self.store.save_rule({**self.rule, "mute_seconds": 5})
+        self.event.bot.call_action.side_effect = [[
+            {"group_id": 100, "user_id": 300, "role": "admin"},
+            {"group_id": 100, "user_id": 200, "role": "member", "shut_up_timestamp": int(time.time()) + 100}]]
+        reply, = await self.poke()
+        self.assertIn("保留原有禁言", reply.prompt)
+        self.assertEqual(self.event.bot.call_action.await_count, 1)
+
+    async def test_pure_fixed_failure_does_not_replay(self):
+        self.store.save_rule({**self.rule, "mute_seconds": 0, "llm_enabled": False,
+                              "message_enabled": True, "message": "纪念"})
+        self.event.send.side_effect = TimeoutError()
+        self.assertEqual(await self.poke(), [])
+        self.assertEqual(self.store.snapshot()["history"][0]["status"], "unknown")
+        self.assertEqual(await self.poke(), [])
+        self.event.send.assert_awaited_once()
+
+    async def test_missing_roster_expiry_fetches_authoritative_longer_ban(self):
+        self.store.save_rule({**self.rule, "mute_seconds": 10})
+        self.event.bot.call_action.side_effect = [
+            [{"group_id": 100, "user_id": 300, "role": "admin"},
+             {"group_id": 100, "user_id": 200, "role": "member"}],
+            {"group_id": 100, "user_id": 200, "shut_up_timestamp": int(time.time()) + 3600}]
+        reply, = await self.poke()
+        self.assertIn("保留原有禁言", reply.prompt)
+        self.assertEqual([c.args[0] for c in self.event.bot.call_action.await_args_list],
+                         ["get_group_member_list", "get_group_member_info"])
+
+    async def test_missing_expiry_and_unverifiable_info_never_sends_mute(self):
+        self.event.bot.call_action.side_effect = [
+            [{"group_id": 100, "user_id": 300, "role": "admin"},
+             {"group_id": 100, "user_id": 200, "role": "member", "shut_up_timestamp": True}],
+            {"group_id": 999, "user_id": 200, "shut_up_timestamp": 0}]
+        self.assertEqual(await self.poke(), [])
+        self.assertEqual([c.args[0] for c in self.event.bot.call_action.await_args_list],
+                         ["get_group_member_list", "get_group_member_info"])
+
+    async def test_llm_not_marked_submitted_when_later_finish_fails(self):
+        self.store.save_rule(dict(name="重叠", target=1, tolerance=0, mute_seconds=10))
+        self.actions("admin", "member")
+        original = self.store.finish
+        calls = 0
+        def finish(*args, **kwargs):
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                raise OSError("disk full")
+            return original(*args, **kwargs)
+        with patch.object(self.store, "finish", side_effect=finish):
+            self.assertEqual(await self.poke(), [])
+        self.assertFalse(any(r.get("llm_status") == "submitted" for r in self.store.snapshot()["history"]))

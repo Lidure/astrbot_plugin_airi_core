@@ -138,7 +138,7 @@ tbody tr:hover {background: var(--panel2)}
 .rank-table td:last-child {font-weight: 650; font-variant-numeric: tabular-nums}
 .rank-table th, .rank-table td {padding: 10px 8px}
 .rank-table td:nth-child(3) {font-size: 12px; font-variant-numeric: tabular-nums}
-#milestone-rules table {min-width: 650px}
+#milestone-rules table {min-width: 750px}
 #milestone-history table {min-width: 660px}
 #requests-table table {min-width: 780px}
 .rule-dialog, .confirm-dialog {width: min(600px,calc(100% - 32px)); max-height: 90vh; overflow: auto; border: 1px solid var(--line); border-radius: 15px; padding: 23px; background: var(--panel); color: var(--ink); box-shadow: 0 18px 60px #0003}
@@ -147,7 +147,18 @@ tbody tr:hover {background: var(--panel2)}
 .dialog-head {display: flex; justify-content: space-between; align-items: center; margin-bottom: 17px}
 .dialog-head h3 {margin: 0; font-size: 18px}
 .dialog-foot {display: flex; justify-content: flex-end; gap: 9px; margin-top: 20px}
-.rule-dialog .field {margin-bottom: 13px}
+.rule-dialog {width: min(720px,calc(100% - 32px))}
+.rule-dialog .field {margin-bottom: 12px}
+.rule-section {margin-top: 15px; padding: 15px; border: 1px solid var(--line); border-radius: 12px}
+.rule-section h4 {font-size: 13px; margin: 0 0 8px; color: var(--muted)}
+.rule-action-list {display: grid; gap: 8px}
+.rule-action-list .check {margin-top: 0}
+.rule-action-list .field {margin: 8px 0 4px}
+.rule-preview {margin-top: 14px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); line-height: 1.55; font-size: 13px}
+.rule-preview strong {color: var(--ink)}
+.rule-actions-display {display: flex; flex-wrap: wrap; gap: 5px}
+.rule-action-tag {display: inline-flex; align-items: center; border-radius: 6px; border: 1px solid var(--line); padding: 3px 7px; font-size: 12px; white-space: nowrap}
+
 .rule-dialog .check {min-height: auto; margin-top: 9px}
 .confirm-copy {margin: 0; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere}
 #milestone-form-error {margin-top: 12px}
@@ -261,15 +272,15 @@ tbody tr:hover {background: var(--panel2)}
 
     <section class="view" id="view-poke">
       <section class="panel">
-        <div class="panel-head"><div><h3>里程碑自动禁言</h3><p>按群、成员和统计日独立计数。仅 Bot 拥有相应群管理权限时才尝试禁言。</p></div></div>
+        <div class="panel-head"><div><h3>戳一戳里程碑互动</h3><p>按群和成员独立计数，支持每日或历史累计；禁言、固定回复、LLM 回复可自由组合。</p></div></div>
         <div class="poke-switch">
-          <label class="switch-copy" for="milestone-global"><strong>自动禁言总开关</strong><small id="milestone-hint">正在读取…</small></label>
+          <label class="switch-copy" for="milestone-global"><strong>里程碑互动总开关</strong><small id="milestone-hint">正在读取…</small></label>
           <span class="pill" id="milestone-status">读取中</span>
-          <input class="switch" type="checkbox" role="switch" id="milestone-global" aria-label="启用里程碑自动禁言" aria-describedby="milestone-hint" disabled>
+          <input class="switch" type="checkbox" role="switch" id="milestone-global" aria-label="启用里程碑互动" aria-describedby="milestone-hint" disabled>
         </div>
       </section>
       <section class="panel">
-        <div class="panel-head"><div><h3>禁言规则</h3><p id="milestone-rule-summary">正在读取规则…</p></div><button class="btn primary" id="milestone-add" type="button" disabled>＋ 新增规则</button></div>
+        <div class="panel-head"><div><h3>互动规则</h3><p id="milestone-rule-summary">正在读取规则…</p></div><button class="btn primary" id="milestone-add" type="button" disabled>＋ 新增规则</button></div>
         <div id="milestone-rules" class="table-wrap"><div class="empty">正在读取规则…</div></div>
       </section>
       <form class="panel settings-form" data-section="poke_settings">
@@ -323,11 +334,28 @@ tbody tr:hover {background: var(--panel2)}
   <form id="milestone-editor">
     <div class="dialog-head"><h3 id="milestone-dialog-title">新增里程碑规则</h3><button class="btn small" type="button" id="milestone-close">关闭</button></div>
     <input type="hidden" name="id">
-    <div class="field"><label for="rule-name">规则名称</label><input id="rule-name" name="name" maxlength="40" required placeholder="例如：第 30 次戳戳"></div>
-    <div class="form-grid"><div class="field"><label for="rule-target">目标次数</label><input id="rule-target" name="target" type="number" min="1" max="1000000" value="30" required></div><div class="field"><label for="rule-tolerance">随机浮动次数</label><input id="rule-tolerance" name="tolerance" type="number" min="0" max="10000" value="2" required></div><div class="field"><label for="rule-mute_minutes">禁言时长（分钟）</label><input id="rule-mute_minutes" name="mute_minutes" type="number" min="1" max="43200" value="1" required></div></div>
-    <label class="check"><input name="enabled" type="checkbox" checked><span><strong>启用此规则</strong></span></label>
-    <label class="check"><input name="llm_enabled" type="checkbox"><span><strong>禁言成功后附带 LLM 场景回复</strong></span></label>
-    <div class="field" style="margin-top:12px"><label for="rule-prompt">回复提示（可选）</label><textarea id="rule-prompt" name="prompt" maxlength="1000" placeholder="结合当前群聊气氛，轻轻吐槽对方又来戳我"></textarea></div>
+    <div class="field" id="rule-preset-field"><label for="rule-preset">快速模板（可选）</label>
+      <select id="rule-preset" name="preset"><option value="">自定义规则</option><option value="1">初次见面 · 累计 1 次</option><option value="10">戳上瘾了 · 每日 10 次</option><option value="50">今日过载 · 每日 50 ± 5 次</option><option value="100">百戳达人 · 累计 100 次</option><option value="233">欢乐时刻 · 累计 233 次</option><option value="520">特别羁绊 · 累计 520 次</option><option value="1314">长久陪伴 · 累计 1314 次</option></select>
+      <small>模板仅填充草稿，不会自动启用。</small></div>
+    <div class="form-grid">
+      <div class="field"><label for="rule-name">规则名称</label><input id="rule-name" name="name" maxlength="40" required placeholder="例如：百戳达人"></div>
+      <div class="field"><label for="rule-scope">统计周期</label><select id="rule-scope" name="scope"><option value="daily">每日次数</option><option value="total">历史累计</option></select></div>
+      <div class="field"><label for="rule-target">目标次数</label><input id="rule-target" name="target" type="number" min="1" max="1000000" value="30" required></div>
+      <div class="field"><label for="rule-tolerance">随机容差（± 次）</label><input id="rule-tolerance" name="tolerance" type="number" min="0" max="10000" value="2" required><small>设为 0 时，仅在指定次数触发。</small></div>
+    </div>
+    <section class="rule-section">
+      <h4>触发动作 · 至少选择一项</h4>
+      <div class="rule-action-list">
+        <label class="check"><input name="mute_enabled" type="checkbox" checked><span><strong>自动禁言</strong><small>Bot 必须有相应群管理权限，否则忽略这一整条规则。</small></span></label>
+        <div class="field" id="rule-mute-field"><label for="rule-mute_seconds">禁言时长（秒）</label><input id="rule-mute_seconds" name="mute_seconds" type="number" min="1" max="2592000" step="1" value="60" required><small>1–2,592,000 秒（最长 30 天）。关闭禁言时不发送禁言请求。</small></div>
+        <label class="check"><input name="llm_enabled" type="checkbox"><span><strong>LLM 场景回复</strong><small>使用当前人设和对话；与禁言组合时，仅在确认禁言后回复。</small></span></label>
+        <div class="field" id="rule-prompt-field" hidden><label for="rule-prompt">回复提示（可选）</label><textarea id="rule-prompt" name="prompt" maxlength="1000" placeholder="结合当前群聊气氛，轻轻吐槽对方又来戳我"></textarea></div>
+        <label class="check"><input name="message_enabled" type="checkbox"><span><strong>发送固定纪念消息</strong><small>不调用 LLM，发送自定义文本。</small></span></label>
+        <div class="field" id="rule-message-field" hidden><label for="rule-message">固定回复</label><textarea id="rule-message" name="message" maxlength="500" placeholder="恭喜解锁百戳达人！"></textarea><small>可用变量：{count} 当前次数、{target} 目标次数、{rule_name} 规则名称、{scope} 统计周期。</small></div>
+      </div>
+    </section>
+    <div class="rule-preview" id="rule-preview" aria-live="polite"></div>
+    <label class="check"><input name="enabled" type="checkbox"><span><strong>启用此规则</strong><small>保存为停用规则不会触发任何动作，之后可在列表启用。</small></span></label>
     <div id="milestone-form-error" class="message error" role="alert" hidden></div>
     <div class="dialog-foot"><button class="btn" type="button" id="milestone-reconcile" hidden>刷新核对结果</button><button class="btn" type="button" id="milestone-cancel">取消</button><button class="btn primary" type="submit" id="milestone-save">保存规则</button></div>
   </form>
@@ -359,7 +387,7 @@ tbody tr:hover {background: var(--panel2)}
     chat: ["对话与唤醒", "管理 @Bot 唤醒、命令免 LLM、关键词和主动 @ 工具。"],
     moderation: ["群管理与欢迎", "配置群管理能力、入群欢迎和消息内容。"],
     requests: ["好友与群邀请", "管理自动同意、人工审批和待处理请求。"],
-    poke: ["戳一戳与排行榜", "管理里程碑自动禁言、统计设置、执行记录与排行。"],
+    poke: ["戳一戳与排行榜", "管理里程碑互动规则、统计设置、执行记录与排行。"],
     qzone: ["QQ 空间点赞", "管理好友新说说扫描、队列和点赞频率。"]
   };
   const forms = [...document.querySelectorAll(".settings-form")];
@@ -442,7 +470,10 @@ tbody tr:hover {background: var(--panel2)}
     return object(rule) && typeof rule.id === "string" && !!rule.id.trim() &&
       typeof rule.name === "string" && integer(Array.from(rule.name.trim()).length, 1, 40) &&
       integer(rule.target, 1, 1000000) && integer(rule.tolerance, 0, 10000) &&
-      integer(rule.mute_minutes, 1, 43200) && typeof rule.enabled === "boolean" &&
+      ["daily", "total"].includes(rule.scope) && integer(rule.mute_seconds, 0, 2592000) &&
+      typeof rule.message_enabled === "boolean" && typeof rule.message === "string" &&
+      Array.from(rule.message.trim()).length <= 500 && (!rule.message_enabled || !!rule.message.trim()) &&
+      (rule.mute_seconds > 0 || rule.message_enabled || rule.llm_enabled) && typeof rule.enabled === "boolean" &&
       typeof rule.llm_enabled === "boolean" && typeof rule.prompt === "string" &&
       Array.from(rule.prompt.trim()).length <= 1000;
   }
@@ -459,7 +490,7 @@ tbody tr:hover {background: var(--panel2)}
     return next;
   }
   function matchingRule(rule, payload) {
-    return ["name", "target", "tolerance", "mute_minutes", "enabled", "llm_enabled", "prompt"]
+    return ["name", "target", "tolerance", "scope", "mute_seconds", "message_enabled", "message", "enabled", "llm_enabled", "prompt"]
       .every(key => rule[key] === payload[key]);
   }
   function newRuleMatches(snapshot, draft) {
@@ -543,6 +574,7 @@ tbody tr:hover {background: var(--panel2)}
     for (const control of milestoneForm.querySelectorAll("input, textarea, select")) {
       control.disabled = milestoneLocked || !!pendingNewRule;
     }
+    syncMilestoneEditor();
     $("milestone-cancel").disabled = $("milestone-close").disabled = busy;
     for (const button of $("requests-table").querySelectorAll("button")) {
       button.disabled = busy || !consoleAvailable() || state.runtime.onebot_client_available !== true;
@@ -566,7 +598,7 @@ tbody tr:hover {background: var(--panel2)}
     } else {
       status.textContent = milestoneState.enabled ? "已开启" : "已关闭";
       status.className = "pill" + (milestoneState.enabled ? " on" : "");
-      let detail = milestoneState.enabled ? "命中启用规则时将检查 Bot 群管理权限。" : "关闭时不会自动禁言。";
+      let detail = milestoneState.enabled ? "启用的规则命中后将执行所选动作；禁言规则仍需管理权限。" : "关闭时不执行任何里程碑动作。";
       if (state.runtime.poke_stats_enabled === false || state.settings.poke_stats_enabled === false) {
         detail += " Poke 统计已关闭，规则暂不会触发。";
       }
@@ -919,18 +951,29 @@ tbody tr:hover {background: var(--panel2)}
     const labels = {success: "成功", failed: "失败", unknown: "未知", pending: "执行中"};
     $("milestone-rule-summary").textContent = "共 " + milestoneState.rules.length + " 条，" +
       milestoneState.rules.filter(rule => rule.enabled).length + " 条已启用。";
-    table($("milestone-rules"), ["规则名称", "目标次数", "禁言", "LLM 回复", "状态", "操作"], milestoneState.rules.map(r => {
+    table($("milestone-rules"), ["规则名称", "统计周期", "目标次数", "触发动作", "状态", "操作"], milestoneState.rules.map(r => {
       const actions = el("div", undefined, "actions");
       actions.append(action("编辑", "edit", r.id), action(r.enabled ? "停用" : "启用", "toggle", r.id), action("删除", "delete", r.id, true));
       const status = el("span", r.enabled ? "启用" : "停用", "pill" + (r.enabled ? " on" : ""));
-      return [r.name, r.target + " 次（±" + r.tolerance + "）", r.mute_minutes + " 分钟",
-        r.llm_enabled ? "开启" : "关闭", status, actions];
+      const tags = el("div", undefined, "rule-actions-display");
+      for (const label of [r.mute_seconds ? "禁言 " + r.mute_seconds + " 秒" : "不禁言",
+          r.llm_enabled ? "LLM 回复" : "", r.message_enabled ? "固定回复" : ""].filter(Boolean)) {
+        tags.append(el("span", label, "rule-action-tag"));
+      }
+      return [r.name, r.scope === "total" ? "历史累计" : "每日",
+        r.target + " 次（±" + r.tolerance + "）", tags, status, actions];
     }), "暂无规则。点击“新增规则”创建第一条规则。");
-    table($("milestone-history"), ["时间", "群 / 用户", "规则", "触发次数", "结果", "说明"], milestoneState.history.slice(0, 100).map(h => {
+    table($("milestone-history"), ["时间", "群 / 用户", "规则 / 周期", "触发次数", "结果", "动作详情"], milestoneState.history.slice(0, 100).map(h => {
       const status = el("span", labels[h.status] || "未知", "pill" + (h.status === "success" ? " on" : h.status === "pending" || h.status === "failed" ? " warn" : ""));
+      const outcomes = {success:"成功", failed:"失败", unknown:"未确认", sent:"已发送请求", prepared:"已准备（交接未确认）", submitted:"已提交（未确认送达）", coalesced:"同次合并", skipped:"未执行"};
+      const parts = [];
+      if (h.mute_seconds) parts.push("禁言 " + h.mute_seconds + " 秒 · " + (outcomes[h.mute_status || h.status] || "—"));
+      if (h.fixed_status && h.fixed_status !== "skipped") parts.push("固定回复 · " + (outcomes[h.fixed_status] || "—"));
+      if (h.llm_status && h.llm_status !== "skipped") parts.push("LLM · " + (outcomes[h.llm_status] || "—"));
+      if (h.detail) parts.push(h.detail);
       return [String(h.created_at || "—").replace("T", " ").slice(0, 19),
-        (h.group_id || "—") + " / " + (h.user_id || "—"), h.rule_name || h.rule_id || "—",
-        h.count == null ? "—" : h.count + " 次", status, h.detail || "—"];
+        (h.group_id || "—") + " / " + (h.user_id || "—"), (h.rule_name || h.rule_id || "—") + " · " + (h.scope === "total" ? "累计" : "每日"),
+        h.count == null ? "—" : h.count + " 次", status, parts.join("；") || "—"];
     }), "暂无执行记录。");
   }
   function applyMilestones(next) {
@@ -953,12 +996,50 @@ tbody tr:hover {background: var(--panel2)}
     if (busy || !milestoneAvailable()) return;
     await runAction(async () => {
       try {
-        if (enabled && !await askConfirmation("开启自动禁言",
-          "开启后可能在 QQ 群内自动禁言成员。请确认已检查各项规则和 Bot 群管理权限。")) return;
+        if (enabled && !await askConfirmation("开启里程碑互动",
+          "开启后可能在 QQ 群内自动禁言或发送回复。请确认已检查规则配置和 Bot 群管理权限。")) return;
         await postMilestones(ROUTES.milestoneSettings, {enabled, confirm_side_effects: enabled});
-        notify(enabled ? "里程碑自动禁言已开启。" : "里程碑自动禁言已关闭。");
+        notify(enabled ? "里程碑互动已开启。" : "里程碑互动已关闭。");
       } catch (e) { notify("里程碑操作失败：" + errorText(e), true); }
     });
+  });
+  function syncMilestoneEditor() {
+    const f = milestoneForm.elements;
+    const locked = busy || !milestoneAvailable() || !!pendingNewRule;
+    for (const [enabled, field, control] of [
+      [f.mute_enabled.checked, "rule-mute-field", f.mute_seconds],
+      [f.llm_enabled.checked, "rule-prompt-field", f.prompt],
+      [f.message_enabled.checked, "rule-message-field", f.message]]) {
+      $(field).hidden = !enabled;
+      control.disabled = locked || !enabled;
+    }
+    f.message.required = f.message_enabled.checked;
+    const acts = [f.mute_enabled.checked ? "禁言 " + (f.mute_seconds.value || "—") + " 秒" : "",
+      f.llm_enabled.checked ? "LLM 场景回复" : "", f.message_enabled.checked ? "固定消息" : ""].filter(Boolean);
+    $("rule-preview").textContent = (f.scope.value === "total" ? "历史累计" : "每日") +
+      "第 " + (f.target.value || "—") + " 次（±" + (f.tolerance.value || "0") + "） → " +
+      (acts.join(" + ") || "请至少选择一种动作");
+  }
+  milestoneForm.addEventListener("input", syncMilestoneEditor);
+  const pokePresets = {
+    "1": ["初次见面", "total", 0, 0, true, "这是群友第一次戳你，俏皮地打招呼。"],
+    "10": ["戳上瘾了", "daily", 0, 5, false, ""],
+    "50": ["今日过载", "daily", 5, 30, true, "这位群友今天戳了太多次，俏皮地吐槽一下。"],
+    "100": ["百戳达人", "total", 0, 0, true, "纪念累计戳一戳100次，结合当前人设进行有趣的回复。"],
+    "233": ["欢乐时刻", "total", 0, 0, true, "纪念累计233次，用幽默的方式回应。"],
+    "520": ["特别羁绊", "total", 0, 0, true, "纪念累计520次，给出温暖又自然的回复。"],
+    "1314": ["长久陪伴", "total", 0, 0, true, "纪念累计1314次，感谢这位群友的长久陪伴。"]
+  };
+  $("rule-preset").addEventListener("change", () => {
+    const f = milestoneForm.elements, preset = pokePresets[f.preset.value];
+    if (!preset || f.id.value || busy || pendingNewRule) return;
+    const [name, scope, tolerance, seconds, llm, prompt] = preset;
+    f.name.value = name; f.scope.value = scope; f.target.value = f.preset.value;
+    f.tolerance.value = tolerance; f.mute_enabled.checked = seconds > 0;
+    f.mute_seconds.value = seconds || 60; f.llm_enabled.checked = llm; f.prompt.value = prompt;
+    f.message_enabled.checked = false; f.message.value = ""; f.enabled.checked = false;
+    $("milestone-form-error").hidden = true;
+    syncMilestoneEditor();
   });
   function openMilestone(rule) {
     if (busy || !consoleAvailable()) return;
@@ -972,11 +1053,17 @@ tbody tr:hover {background: var(--panel2)}
     const f = milestoneForm.elements;
     for (const [key, value] of Object.entries({id: rule?.id || "", name: rule?.name || "",
       target: rule?.target ?? 30, tolerance: rule?.tolerance ?? 2,
-      mute_minutes: rule?.mute_minutes ?? 1, prompt: rule?.prompt || ""})) {
+      scope: rule?.scope ?? "daily", mute_seconds: rule?.mute_seconds || 60, prompt: rule?.prompt || "",
+      message: rule?.message || ""})) {
       f[key].value = value;
     }
-    f.enabled.checked = rule?.enabled !== false;
+    f.enabled.checked = rule?.enabled === true;
+    f.mute_enabled.checked = !rule || rule.mute_seconds > 0;
     f.llm_enabled.checked = rule?.llm_enabled === true;
+    f.message_enabled.checked = rule?.message_enabled === true;
+    f.preset.value = "";
+    $("rule-preset-field").hidden = !!rule;
+    syncMilestoneEditor();
     $("milestone-dialog-title").textContent = rule ? "编辑里程碑规则" : "新增里程碑规则";
     $("milestone-form-error").hidden = true;
     editorDialog.showModal();
@@ -996,16 +1083,22 @@ tbody tr:hover {background: var(--panel2)}
     const f = milestoneForm.elements;
     const payload = {
       name: f.name.value.trim(), target: Number(f.target.value),
-      tolerance: Number(f.tolerance.value), mute_minutes: Number(f.mute_minutes.value),
-      enabled: f.enabled.checked, llm_enabled: f.llm_enabled.checked, prompt: f.prompt.value.trim()
+      tolerance: Number(f.tolerance.value), scope: f.scope.value,
+      mute_seconds: f.mute_enabled.checked ? Number(f.mute_seconds.value) : 0,
+      enabled: f.enabled.checked, llm_enabled: f.llm_enabled.checked, prompt: f.prompt.value.trim(),
+      message_enabled: f.message_enabled.checked, message: f.message.value.trim()
     };
     if (!payload.name) { editorError("请输入规则名称。"); return; }
+    if (!payload.mute_seconds && !payload.llm_enabled && !payload.message_enabled) {
+      editorError("至少选择一种触发动作。"); return;
+    }
+    if (payload.message_enabled && !payload.message) { editorError("请输入固定回复。"); return; }
     if (f.id.value) payload.id = f.id.value;
     await runAction(async () => {
       try {
         const sideEffects = milestoneState.enabled && payload.enabled;
         if (sideEffects && !await askConfirmation("保存启用状态的规则",
-          "当前总开关已开启，保存后可能触发真实群禁言。请确认继续。")) return;
+          "当前总开关已开启，保存后可能触发群禁言或消息回复。请确认继续。")) return;
         payload.confirm_side_effects = sideEffects;
         $("milestone-form-error").hidden = true;
         const draft = !payload.id ? {beforeIds: new Set(milestoneState.rules.map(r => r.id)), payload: {...payload}} : null;
@@ -1058,7 +1151,7 @@ tbody tr:hover {background: var(--panel2)}
         if (button.dataset.toggle) {
           const enabled = !rule.enabled, sideEffects = enabled && milestoneState.enabled;
           if (sideEffects && !await askConfirmation("启用规则",
-            "当前总开关已开启；启用规则“" + rule.name + "”后可能触发群禁言。确认继续吗？")) return;
+            "当前总开关已开启；启用规则“" + rule.name + "”后可能触发群禁言或消息回复。确认继续吗？")) return;
           await postMilestones(ROUTES.toggleRule, {id, enabled, confirm_side_effects: sideEffects});
           notify("规则状态已更新。");
         } else if (button.dataset.delete) {
