@@ -1,0 +1,19 @@
+@import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@theme inline {
+ --color-background: var(--bg);
+ --color-foreground: var(--ink);
+ --color-card: var(--panel);
+ --color-card-foreground: var(--ink);
+ --color-primary: var(--primary);
+ --color-primary-foreground: #fff;
+ --color-secondary: var(--panel2);
+ --color-secondary-foreground: var(--ink);
+ --color-accent: var(--accent2);
+ --color-accent-foreground: var(--accent);
+ --color-muted-foreground: var(--muted);
+ --color-border: var(--line);
+ --color-input: var(--line);
+ --color-ring: var(--accent);
+ --color-destructive: var(--bad);
+}

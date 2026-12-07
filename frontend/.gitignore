@@ -1,0 +1,4 @@
+node_modules/
+dist/
+build.mjs
+tailwind.out.css

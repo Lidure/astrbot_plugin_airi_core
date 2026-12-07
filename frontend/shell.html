@@ -1,0 +1,179 @@
+<div class="app">
+  <aside class="glass-sidebar"><div class="brand"><div class="brand-mark" role="img" aria-label="桃井爱莉"></div><div><strong>Airi<span> Core</span></strong><small>CONTROL STUDIO</small></div></div><div class="workspace-chip"><div class="workspace-avatar"><i data-icon="Bot"></i></div><div><b>机器人工作区</b><small>AstrBot 原生集成</small></div><i data-icon="ChevronDown"></i></div><div class="nav-caption">工作台</div><nav class="nav" aria-label="控制中心导航"><button class="nav-item active" type="button" data-view="overview" aria-current="page"><i data-icon="LayoutDashboard"></i><span>总览</span><i class="nav-arrow" data-icon="ChevronRight"></i></button><button class="nav-item" type="button" data-view="chat"><i data-icon="MessageCircleMore"></i><span>对话与唤醒</span><i class="nav-arrow" data-icon="ChevronRight"></i></button><button class="nav-item" type="button" data-view="moderation"><i data-icon="ShieldCheck"></i><span>群管理与欢迎</span><i class="nav-arrow" data-icon="ChevronRight"></i></button><button class="nav-item" type="button" data-view="requests"><i data-icon="UsersRound"></i><span>好友与群邀请</span><i class="nav-arrow" data-icon="ChevronRight"></i></button><button class="nav-item" type="button" data-view="poke"><i data-icon="Hand"></i><span>戳一戳与排行</span><i class="nav-arrow" data-icon="ChevronRight"></i></button><button class="nav-item" type="button" data-view="qzone"><i data-icon="Heart"></i><span>QQ 空间点赞</span><i class="nav-arrow" data-icon="ChevronRight"></i></button></nav><div class="sidebar-bottom"><div class="sidebar-decoration"><span class="sidebar-persona">MOMOI AIRI</span><strong>每一次互动，<br>都是新的相遇。</strong><small>桃井爱莉 · 互动助手</small></div><div class="sidebar-foot"><i data-icon="Layers3"></i><span>插件控制中心</span><span class="sidebar-dot"></span></div></div></aside><main class="main">
+    <header class="topbar"><div class="breadcrumb"><i data-icon="PanelsTopLeft"></i><span>Airi 控制中心</span><i data-icon="ChevronRight"></i><span id="breadcrumb-current">总览</span></div><div class="top-actions"><span class="chip" id="plugin-status-chip" data-status="loading" role="status"><i class="dot" aria-hidden="true"></i><span id="plugin-status">正在连接插件…</span></span><button class="btn refresh-btn" id="refresh" type="button" disabled>刷新状态</button></div></header><div class="page-intro"><div class="title"><div class="eyebrow"><i data-icon="Sparkles"></i> AIRI STUDIO</div><h1 id="page-title">Airi 控制中心</h1><p id="page-subtitle">集中查看与管理 Airi Core 的功能、配置和运行状态。</p></div></div><div id="message" class="message" role="status" aria-live="polite" hidden></div><section class="view active" id="view-overview">
+      <section class="hero"><div class="hero-copy"><span class="hero-label"><span class="tiny-dot"></span> 运行中心</span><h2>让每一次互动，<br><em>都恰到好处。</em></h2><p>把对话、群管理、戳一戳与空间互动集中在一个工作台。</p><div class="hero-buttons"><button class="btn primary" type="button" data-view-jump="poke"><i data-icon="Hand"></i>管理互动规则</button><button class="btn hero-secondary" type="button" data-view-jump="chat">对话设置 <i data-icon="ArrowUpRight"></i></button></div></div><div class="hero-art" role="img" aria-label="桃井爱莉原创主题插画"><div class="hero-character"></div></div></section><div class="grid">
+        <article class="card metric"><div class="metric-top"><span class="metric-icon metric-tone-0"><i data-icon="Hand"></i></span><i class="metric-arrow" data-icon="ArrowUpRight"></i></div><div class="label">累计戳一戳</div><div class="value" id="metric-total">—</div><div class="sub">跨群历史统计</div></article>
+        <article class="card metric"><div class="metric-top"><span class="metric-icon metric-tone-1"><i data-icon="CalendarDays"></i></span><i class="metric-arrow" data-icon="ArrowUpRight"></i></div><div class="label">今日戳一戳</div><div class="value" id="metric-daily">—</div><div class="sub" id="metric-day">按服务器时间 04:00 切日</div></article>
+        <article class="card metric"><div class="metric-top"><span class="metric-icon metric-tone-2"><i data-icon="UsersRound"></i></span><i class="metric-arrow" data-icon="ArrowUpRight"></i></div><div class="label">统计群聊</div><div class="value" id="metric-groups">—</div><div class="sub" id="metric-users">参与用户 —</div></article>
+        <article class="card metric"><div class="metric-top"><span class="metric-icon metric-tone-3"><i data-icon="Heart"></i></span><i class="metric-arrow" data-icon="ArrowUpRight"></i></div><div class="label">空间待处理</div><div class="value" id="metric-pending">—</div><div class="sub" id="metric-qzone">QQ 空间点赞队列</div></article>
+      </div>
+      <div class="overview-grid" style="margin-top:15px">
+        <section class="panel"><div class="panel-head"><div><h3><i data-icon="Activity"></i>功能状态</h3><p>显示当前运行实例的实际状态</p></div></div><div class="feature-list" id="feature-list"><div class="empty">正在读取…</div></div></section>
+        <section class="panel"><div class="panel-head"><div><h3><i data-icon="Inbox"></i>待处理请求</h3><p>好友申请与群邀请人工审批队列</p></div><button class="btn small" type="button" data-view-jump="requests">查看</button></div><div id="request-summary" class="empty">正在读取…</div><div class="quick-area"><div class="quick-divider"></div><div class="panel-head"><div><h3><i data-icon="SlidersHorizontal"></i>快捷入口</h3><p>直接进入常用管理功能</p></div></div><div class="quick-list"><button class="quick-link" type="button" data-view-jump="poke"><span class="quick-icon pink"><i data-icon="Hand"></i></span><span><strong>里程碑互动</strong><small>自定义戳一戳回复</small></span><i data-icon="ChevronRight"></i></button><button class="quick-link" type="button" data-view-jump="qzone"><span class="quick-icon violet"><i data-icon="Heart"></i></span><span><strong>QQ 空间</strong><small>自动点赞与扫描状态</small></span><i data-icon="ChevronRight"></i></button><button class="quick-link" type="button" data-view-jump="moderation"><span class="quick-icon green"><i data-icon="ShieldCheck"></i></span><span><strong>群管理</strong><small>权限与欢迎设置</small></span><i data-icon="ChevronRight"></i></button></div></div></section>
+      </div>
+      <div class="notice">提示：配置修改会即时应用到插件运行实例。LLM 工具开关会同步注册/停用工具；QQ 空间扫描参数会在下一轮任务中生效。对外发送、禁言、自动同意及真实点赞等操作均需要二次确认。</div>
+    </section>
+
+    <section class="view" id="view-chat">
+      <form class="panel settings-form" data-section="chat_settings">
+        <div class="panel-head"><div><h3><i data-icon="MessageCircleMore"></i>唤醒与命令过滤</h3><p>设置群聊与私聊中哪些消息可以触发 LLM。</p></div></div>
+        <div class="check-grid">
+          <label class="check"><input type="checkbox" data-key="self_mention_wakeup_enabled"><span><strong>@Bot 唤醒 LLM</strong><small>群聊中 @Bot 并附带文本时主动唤醒。</small></span></label>
+          <label class="check"><input type="checkbox" data-key="at_command_suppress_llm_enabled"><span><strong>@Bot 命令免 LLM</strong><small>命令由 AstrBot 或其他节点处理，不额外生成闲聊回复。</small></span></label>
+          <label class="check"><input type="checkbox" data-key="ignore_official_qq_bots_enabled"><span><strong>忽略 QQ 官方机器人唤醒</strong><small>识别为官方机器人时，不触发本插件 LLM 唤醒。</small></span></label>
+          <label class="check"><input type="checkbox" data-key="mention_tool_enabled"><span><strong>LLM 主动 @ 群友工具</strong><small>允许模型在确有需要时点名群友。</small></span></label>
+          <label class="check"><input type="checkbox" data-key="keyword_wakeup_enabled"><span><strong>群聊关键词唤醒</strong><small>启用后，允许群聊关键词触发 LLM。</small></span></label>
+          <label class="check"><input type="checkbox" data-key="keyword_wakeup_private_enabled"><span><strong>私聊关键词唤醒</strong><small>独立控制 QQ 私聊关键词触发。</small></span></label>
+        </div>
+        <div class="form-grid" style="margin-top:16px">
+          <div class="field full"><label for="external-rules">外部节点 @Bot 命令规则</label><textarea id="external-rules" data-key="at_command_external_rules" data-list placeholder="ww帮助
+=manohelp
+^ww"></textarea><small>一行一条。普通规则匹配命令或后接空格参数；= 表示完整匹配；^ 表示前缀匹配（可能误拦正常聊天）。</small></div>
+          <div class="field"><label for="keyword-words">关键词列表</label><textarea id="keyword-words" data-key="keyword_wakeup_words" data-list placeholder="Airi
+小浅子"></textarea><small>群聊和私聊共用；忽略英文大小写。</small></div>
+          <div class="field"><label for="keyword-mode">关键词匹配方式</label><select id="keyword-mode" data-key="keyword_wakeup_mode"><option value="contains">包含关键词</option><option value="prefix">消息开头匹配</option></select><small>包含模式更宽松；前缀模式误触发更少。</small></div>
+          <div class="field"><label for="group-whitelist">群聊关键词白名单</label><textarea id="group-whitelist" data-key="keyword_wakeup_group_whitelist" data-list placeholder="群号，一行一个"></textarea><small>留空表示所有群；只限制群聊关键词唤醒。</small></div>
+          <div class="field"><label for="private-whitelist">私聊关键词 QQ 白名单</label><textarea id="private-whitelist" data-key="keyword_wakeup_user_whitelist" data-list placeholder="QQ 号，一行一个"></textarea><small>留空表示所有私聊用户；不会限制群聊成员。</small></div>
+        </div>
+        <div class="form-foot"><span class="help" id="chat-saved">配置尚未读取</span><button class="btn primary" type="submit" disabled>保存对话设置</button></div>
+      </form>
+    </section>
+
+    <section class="view" id="view-moderation">
+      <form class="panel settings-form" data-section="moderation_settings">
+        <div class="panel-head"><div><h3><i data-icon="ShieldCheck"></i>LLM 禁言工具</h3><p>启用后模型可以根据对话上下文请求群禁言。</p></div></div>
+        <div class="notice warning">禁言会直接影响群成员发言权限。启用后仍会执行 OneBot 平台和群角色权限检查，请谨慎授权。</div>
+        <div class="check-grid"><label class="check"><input type="checkbox" data-key="mute_tool_enabled"><span><strong>启用 LLM 禁言工具</strong><small>需要 Bot 在 QQ 群内具有相应管理权限。</small></span></label></div>
+        <div class="form-grid" style="margin-top:15px">
+          <div class="field"><label for="mute-min">最短禁言时间（分钟）</label><input id="mute-min" type="number" min="1" max="60" data-key="mute_duration_min" required></div>
+          <div class="field"><label for="mute-max">最长禁言时间（分钟）</label><input id="mute-max" type="number" min="1" max="43200" data-key="mute_duration_max" required></div>
+        </div>
+        <div class="form-foot"><span class="help">禁言工具开关会立即同步到 LLM 工具列表。</span><button class="btn primary" type="submit" disabled>保存群管理设置</button></div>
+      </form>
+      <form class="panel settings-form" data-section="welcome_settings">
+        <div class="panel-head"><div><h3><i data-icon="MessageCircleHeart"></i>入群欢迎</h3><p>当 Bot 自己加入新群时发送欢迎消息。</p></div></div>
+        <div class="notice warning">启用后会自动向新群发送消息。图片文件仍通过 AstrBot 插件配置上传，当前控制台可编辑欢迎文本和开关。</div>
+        <div class="check-grid"><label class="check"><input type="checkbox" data-key="welcome_enabled"><span><strong>启用入群欢迎消息</strong><small>仅在 Bot 自己加入群聊时触发。</small></span></label></div>
+        <div class="field full" style="margin-top:14px"><label for="welcome-message">欢迎消息内容</label><textarea id="welcome-message" data-key="welcome_message" maxlength="2000"></textarea></div>
+        <div class="field full"><span>已配置欢迎图片</span><div class="notice" id="welcome-images">正在读取图片列表…</div></div>
+        <div class="form-foot"><span class="help">帮助内容也供 /help 和首次新好友欢迎使用；保存后立即生效。</span><button class="btn primary" type="submit" disabled>保存欢迎设置</button></div>
+      </form>
+    </section>
+
+    <section class="view" id="view-requests">
+      <form class="panel settings-form" data-section="request_settings">
+        <div class="panel-head"><div><h3><i data-icon="SlidersHorizontal"></i>申请处理策略</h3><p>配置自动处理和人工通知。</p></div></div>
+        <div class="notice warning">自动同意好友申请会直接通过新好友请求；人工审批会向指定 QQ 发送私聊通知。两项功能可以按需组合，但自动同意优先处理好友申请。</div>
+        <div class="check-grid">
+          <label class="check"><input type="checkbox" data-key="auto_accept_friend_request"><span><strong>自动同意好友申请</strong><small>仅支持 OneBot / aiocqhttp 好友申请事件。</small></span></label>
+          <label class="check"><input type="checkbox" data-key="friend_welcome_enabled"><span><strong>首次新好友自动发送帮助</strong><small>成功添加后发送一次 /help（文字及图片），跨重启去重，不补发旧好友。</small></span></label>
+          <label class="check"><input type="checkbox" data-key="request_approval_enabled"><span><strong>启用好友 / 群邀请人工审批</strong><small>将待审批请求通知给指定 QQ。</small></span></label>
+        </div>
+        <div class="field" style="margin-top:15px"><label for="approval-qq">审批管理员 QQ</label><input id="approval-qq" type="text" inputmode="numeric" data-key="request_approval_qq" placeholder="输入 QQ 号"><small>接收通知并可使用 /同意申请 A001、/拒绝申请 A001 执行审批；WebUI 审批由已登录的 AstrBot 管理员执行。</small></div>
+        <div class="form-foot"><span class="help">申请策略保存后立即生效。</span><button class="btn primary" type="submit" disabled>保存申请设置</button></div>
+      </form>
+      <section class="panel"><div class="panel-head"><div><h3><i data-icon="Inbox"></i>待处理请求</h3><p>最多显示最近 50 条；可在这里同意或拒绝申请，审批操作仍执行现有 OneBot 校验。</p></div><span class="pill" id="request-count">—</span></div><div id="requests-table" class="table-wrap"><div class="empty">暂无待处理请求。</div></div></section>
+    </section>
+
+    <section class="view" id="view-poke">
+      <div class="section-tabs" role="group" aria-label="戳一戳功能分区"><button type="button" class="selected" data-poke-tab="rules"><i data-icon="SlidersHorizontal"></i>互动规则</button><button type="button" data-poke-tab="history"><i data-icon="History"></i>执行记录</button><button type="button" data-poke-tab="ranks"><i data-icon="Trophy"></i>排行榜</button><button type="button" data-poke-tab="settings"><i data-icon="Settings2"></i>统计设置</button></div><div data-poke-page="rules"><section class="panel interaction-panel">
+        <div class="panel-head"><div><h3><i data-icon="SlidersHorizontal"></i>戳一戳里程碑互动</h3><p>按群和成员独立计数，支持每日或历史累计；禁言、固定回复、LLM 回复可自由组合。</p></div></div>
+        <div class="poke-switch">
+          <label class="switch-copy" for="milestone-global"><strong>里程碑互动总开关</strong><small id="milestone-hint">正在读取…</small></label>
+          <span class="pill" id="milestone-status">读取中</span>
+          <input class="switch" type="checkbox" role="switch" id="milestone-global" aria-label="启用里程碑互动" aria-describedby="milestone-hint" disabled>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><div><h3><i data-icon="Sparkles"></i>互动规则</h3><p id="milestone-rule-summary">正在读取规则…</p></div><button class="btn primary" id="milestone-add" type="button" disabled>＋ 新增规则</button></div>
+        <div id="milestone-rules" class="table-wrap"><div class="empty">正在读取规则…</div></div>
+      </section>
+      </div><div data-poke-page="settings" hidden><form class="panel settings-form" data-section="poke_settings">
+        <div class="panel-head"><div><h3><i data-icon="SlidersHorizontal"></i>Poke 统计</h3><p>统计目标为 Bot 自己的群内戳一戳。</p></div></div>
+        <div class="check-grid"><label class="check"><input type="checkbox" data-key="poke_stats_enabled"><span><strong>启用 Poke 统计排行榜</strong><small>关闭后不再记录新戳一戳数据。</small></span></label></div>
+        <div class="field" style="max-width:320px;margin-top:14px"><label for="poke-limit">排行榜人数上限</label><input id="poke-limit" type="number" min="10" max="100" data-key="poke_rank_max_limit" required><small>范围 10–100 人。</small></div>
+        <div class="form-foot"><span class="help">统计数据不会因修改配置而清空。</span><button class="btn primary" type="submit" disabled>保存统计设置</button></div>
+      </form>
+      </div><div data-poke-page="history" hidden><section class="panel"><div class="panel-head"><div><h3><i data-icon="History"></i>最近执行记录</h3><p>显示最近 100 条实际尝试记录。</p></div></div><div id="milestone-history" class="table-wrap"><div class="empty">正在读取记录…</div></div></section>
+      </div><div data-poke-page="ranks" hidden><div class="view-head"><div><h2>排行榜</h2><p>当前控制台显示今日及历史统计，用户和群聊 ID 保留完整号码。</p></div></div>
+      <div class="two-col">
+        <section class="panel"><div class="panel-head"><div><h3><i data-icon="Trophy"></i>今日个人排行</h3><p id="poke-name-hint">显示 QQ 昵称与完整 QQ 号；昵称不可用时保留号码。</p></div></div><div id="poke-daily-users" class="table-wrap rank-table"><div class="empty">正在读取…</div></div></section>
+        <section class="panel"><div class="panel-head"><div><h3><i data-icon="Trophy"></i>历史个人排行</h3><p>跨群累计次数。</p></div></div><div id="poke-history-users" class="table-wrap rank-table"><div class="empty">正在读取…</div></div></section>
+        <section class="panel"><div class="panel-head"><div><h3><i data-icon="Trophy"></i>今日群排行</h3><p>按今日戳 Bot 次数排序。</p></div></div><div id="poke-daily-groups" class="table-wrap rank-table"><div class="empty">正在读取…</div></div></section>
+        <section class="panel"><div class="panel-head"><div><h3><i data-icon="Trophy"></i>历史群排行</h3><p>跨日累计次数。</p></div></div><div id="poke-history-groups" class="table-wrap rank-table"><div class="empty">正在读取…</div></div></section>
+      </div>
+    </div></section>
+
+    <section class="view" id="view-qzone">
+      <div class="view-head"><div><h2>扫描概况</h2><p id="qzone-scan-hint">正在读取运行状态…</p></div><button class="btn" id="qzone-scan" type="button" disabled>手动扫描一次</button></div>
+      <div class="grid">
+        <article class="card metric"><div class="metric-top"><span class="metric-icon metric-tone-0"><i data-icon="Archive"></i></span><i class="metric-arrow" data-icon="ArrowUpRight"></i></div><div class="label">已索引动态</div><div class="value" id="qzone-seen">—</div><div class="sub">去重记录</div></article>
+        <article class="card metric"><div class="metric-top"><span class="metric-icon metric-tone-1"><i data-icon="ListTodo"></i></span><i class="metric-arrow" data-icon="ArrowUpRight"></i></div><div class="label">待处理队列</div><div class="value" id="qzone-queue">—</div><div class="sub">保留待处理任务</div></article>
+        <article class="card metric"><div class="metric-top"><span class="metric-icon metric-tone-2"><i data-icon="HeartHandshake"></i></span><i class="metric-arrow" data-icon="ArrowUpRight"></i></div><div class="label">本次点赞成功</div><div class="value" id="qzone-liked">—</div><div class="sub" id="qzone-failed">失败 —</div></article>
+        <article class="card metric"><div class="metric-top"><span class="metric-icon metric-tone-3"><i data-icon="UsersRound"></i></span><i class="metric-arrow" data-icon="ArrowUpRight"></i></div><div class="label">好友数</div><div class="value" id="qzone-friends">—</div><div class="sub" id="qzone-last-scan">尚未扫描</div></article>
+      </div>
+      <form class="panel settings-form" data-section="qzone_settings" style="margin-top:15px">
+        <div class="panel-head"><div><h3><i data-icon="Heart"></i>扫描与点赞设置</h3><p>支持自动运行和手动扫描；状态及去重队列保存在插件数据目录。</p></div><span class="pill" id="qzone-mode">未启用</span></div>
+        <div class="notice danger">真实点赞会代表 Bot 对好友说说执行点赞。开启真实模式前请确认账号、范围和频率。只读测试模式不会发送点赞请求；切换到真实模式后也不会补点测试期间已处理的历史动态。</div>
+        <div class="check-grid">
+          <label class="check"><input type="checkbox" data-key="qzone_auto_like_enabled"><span><strong>启用自动扫描</strong><small>自动发现好友新说说并加入限速队列。</small></span></label>
+          <label class="check"><input type="checkbox" data-key="qzone_dry_run"><span><strong>只读测试模式</strong><small>只扫描和记录，不执行真实点赞。建议首次启用时保持开启。</small></span></label>
+        </div>
+        <div class="form-grid" style="margin-top:15px">
+          <div class="field"><label for="qzone-owner">管理命令授权 QQ</label><input id="qzone-owner" inputmode="numeric" data-key="qzone_owner_qq"><small>允许该 QQ 使用 /空间点赞 状态|开启|关闭|扫描。</small></div>
+          <div class="field"><label for="qzone-interval">扫描间隔（秒）</label><input id="qzone-interval" type="number" min="120" max="86400" data-key="qzone_poll_interval_sec" required></div>
+          <div class="field"><label for="qzone-max">每轮最多尝试点赞数</label><input id="qzone-max" type="number" min="1" max="10" data-key="qzone_max_likes_per_cycle" required></div>
+          <div class="field"><label for="qzone-batch">每轮补充检查好友数</label><input id="qzone-batch" type="number" min="0" max="20" data-key="qzone_friend_batch_size" required></div>
+          <div class="field"><label for="qzone-feed">每个来源最多请求动态数</label><input id="qzone-feed" type="number" min="10" max="60" data-key="qzone_feed_count" required></div>
+          <div class="field"><label for="qzone-delay-min">点赞前随机延迟最小值（秒）</label><input id="qzone-delay-min" type="number" min="0" max="120" data-key="qzone_delay_min_sec" required></div>
+          <div class="field"><label for="qzone-delay-max">点赞前随机延迟最大值（秒）</label><input id="qzone-delay-max" type="number" min="0" max="180" data-key="qzone_delay_max_sec" required></div>
+        </div>
+        <div class="form-foot"><span class="help">当前运行状态会显示在上方；OneBot 收到消息后自动绑定账号。</span><button class="btn primary" type="submit" disabled>保存空间点赞设置</button></div>
+      </form>
+      <section class="panel"><div class="panel-head"><div><h3><i data-icon="Activity"></i>运行详情</h3><p>不显示 Cookie、Skey 或其他登录凭据。</p></div></div><div id="qzone-details"><div class="empty">正在读取…</div></div></section>
+    </section>
+  </main>
+</div>
+
+
+<dialog class="rule-dialog glass-dialog" id="milestone-dialog" aria-labelledby="milestone-dialog-title">
+  <form id="milestone-editor">
+    <div class="dialog-head"><div class="dialog-emblem"><i data-icon="Sparkles"></i></div><h3 id="milestone-dialog-title">新增里程碑规则</h3><button class="btn small" type="button" id="milestone-close">关闭</button></div>
+    <div class="dialog-body">
+    <input type="hidden" name="id">
+    <div class="field" id="rule-preset-field"><label for="rule-preset">快速模板（可选）</label>
+      <select id="rule-preset" name="preset"><option value="">自定义规则</option><option value="1">初次见面 · 累计 1 次</option><option value="10">戳上瘾了 · 每日 10 次</option><option value="50">今日过载 · 每日 50 ± 5 次</option><option value="100">百戳达人 · 累计 100 次</option><option value="233">欢乐时刻 · 累计 233 次</option><option value="520">特别羁绊 · 累计 520 次</option><option value="1314">长久陪伴 · 累计 1314 次</option></select>
+      <small>模板仅填充草稿，不会自动启用。</small></div>
+    <div class="form-grid">
+      <div class="field"><label for="rule-name">规则名称</label><input id="rule-name" name="name" maxlength="40" required placeholder="例如：百戳达人"></div>
+      <div class="field"><label for="rule-scope">统计周期</label><select id="rule-scope" name="scope"><option value="daily">每日次数</option><option value="total">历史累计</option></select></div>
+      <div class="field"><label for="rule-target">目标次数</label><input id="rule-target" name="target" type="number" min="1" max="1000000" value="30" required></div>
+      <div class="field"><label for="rule-tolerance">随机容差（± 次）</label><input id="rule-tolerance" name="tolerance" type="number" min="0" max="10000" value="2" required><small>设为 0 时，仅在指定次数触发。</small></div>
+    </div>
+    <section class="rule-section">
+      <h4>触发动作 · 至少选择一项</h4>
+      <div class="rule-action-list">
+        <label class="check"><input name="mute_enabled" type="checkbox" checked><span><strong>自动禁言</strong><small>Bot 必须有相应群管理权限，否则忽略这一整条规则。</small></span></label>
+        <div class="field" id="rule-mute-field"><label for="rule-mute_seconds">禁言时长（秒）</label><input id="rule-mute_seconds" name="mute_seconds" type="number" min="1" max="2592000" step="1" value="60" required><small>1–2,592,000 秒（最长 30 天）。关闭禁言时不发送禁言请求。</small></div>
+        <label class="check"><input name="llm_enabled" type="checkbox"><span><strong>LLM 场景回复</strong><small>使用当前人设和对话；与禁言组合时，仅在确认禁言后回复。</small></span></label>
+        <div class="field" id="rule-prompt-field" hidden><label for="rule-prompt">回复提示（可选）</label><textarea id="rule-prompt" name="prompt" maxlength="1000" placeholder="结合当前群聊气氛，轻轻吐槽对方又来戳我"></textarea></div>
+        <label class="check"><input name="message_enabled" type="checkbox"><span><strong>发送固定纪念消息</strong><small>不调用 LLM，发送自定义文本。</small></span></label>
+        <div class="field" id="rule-message-field" hidden><label for="rule-message">固定回复</label><textarea id="rule-message" name="message" maxlength="500" placeholder="恭喜解锁百戳达人！"></textarea><small>可用变量：{count} 当前次数、{target} 目标次数、{rule_name} 规则名称、{scope} 统计周期。</small></div>
+      </div>
+    </section>
+    <div class="rule-preview" id="rule-preview" aria-live="polite"></div>
+    <label class="check"><input name="enabled" type="checkbox"><span><strong>启用此规则</strong><small>保存为停用规则不会触发任何动作，之后可在列表启用。</small></span></label>
+    <div id="milestone-form-error" class="message error" role="alert" hidden></div>
+    </div>
+    <div class="dialog-foot"><button class="btn" type="button" id="milestone-reconcile" hidden>刷新核对结果</button><button class="btn" type="button" id="milestone-cancel">取消</button><button class="btn primary" type="submit" id="milestone-save">保存规则</button></div>
+  </form>
+</dialog>
+
+<dialog class="confirm-dialog glass-dialog" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+  <div class="dialog-head"><h3 id="confirm-title">请确认操作</h3></div>
+  <p id="confirm-text" class="confirm-copy"></p>
+  <div class="dialog-foot">
+    <button class="btn" type="button" id="confirm-cancel" autofocus>取消</button>
+    <button class="btn primary" type="button" id="confirm-accept">确认</button>
+  </div>
+</dialog>
