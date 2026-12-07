@@ -1,0 +1,28 @@
+{
+  "name": "airi-control-center",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tailwindcss -i tailwind.css -o tailwind.out.css --minify && esbuild build.tsx --bundle --platform=node --format=esm --packages=external --outfile=build.mjs && node build.mjs"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^3.4.0",
+    "lucide-react": "^0.468.0",
+    "@radix-ui/react-slot": "^1.2.4",
+    "@radix-ui/react-label": "^2.1.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.9.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@types/node": "^24.0.0",
+    "html-react-parser": "^5.2.11",
+    "esbuild": "^0.27.0"
+  }
+}

@@ -720,6 +720,33 @@ def test_navigation_rank_identity_and_desktop_layout(browser: Browser, url: str)
             assert not posts(frame)
 
 
+def test_character_artwork_and_poke_tabs(browser: Browser, url: str):
+    with fixture_page(browser, url, 1280) as (page, frame):
+        expect(frame.locator(".hero-character")).to_be_visible()
+        assert frame.evaluate(r"""async () => {
+            const bg = getComputedStyle(document.querySelector(".hero-character")).backgroundImage;
+            const match = /^url\("?(data:image\/webp;base64,[^")]+)"?\)$/.exec(bg);
+            if (!match) return false;
+            const img = new Image();
+            img.src = match[1];
+            await img.decode();
+            return img.naturalWidth >= 720 && img.naturalHeight >= 480;
+        }"""), "The generated Airi artwork must decode inside the sandboxed View"
+        nav(frame, "poke")
+        for tab, selector in (
+            ("rules", "#milestone-rules"), ("history", "#milestone-history"),
+            ("ranks", "#poke-daily-users"), ("settings", "[data-key='poke_stats_enabled']"),
+        ):
+            control = frame.locator(f'[data-poke-tab="{tab}"]')
+            control.click()
+            expect(control).to_have_attribute("aria-pressed", "true")
+            expect(frame.locator(selector)).to_be_visible()
+            for other in ("rules", "history", "ranks", "settings"):
+                if other != tab:
+                    expect(frame.locator(f'[data-poke-page="{other}"]')).not_to_be_visible()
+        assert not posts(frame)
+
+
 TESTS = (
     test_refresh_unlocks_global,
     test_global_confirmation_cancel_success_and_retry,
@@ -730,6 +757,7 @@ TESTS = (
     test_other_side_effects_and_preserved_draft,
     test_friend_welcome_opt_in,
     test_navigation_rank_identity_and_desktop_layout,
+    test_character_artwork_and_poke_tabs,
 )
 
 

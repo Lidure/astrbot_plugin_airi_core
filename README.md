@@ -10,7 +10,7 @@
 
 <p>
   <a href="https://github.com/Lidure/astrbot_plugin_airi_core/actions/workflows/tests.yml"><img src="https://github.com/Lidure/astrbot_plugin_airi_core/actions/workflows/tests.yml/badge.svg" alt="Tests" /></a>
-  <img src="https://img.shields.io/badge/version-v1.6.0-f08aab?style=flat" alt="Version v1.6.0" />
+  <img src="https://img.shields.io/badge/version-v1.6.1-f08aab?style=flat" alt="Version v1.6.1" />
   <img src="https://img.shields.io/badge/Python-3.10%20%7C%203.12-5575ad?style=flat" alt="Python 3.10 / 3.12 CI" />
   <img src="https://img.shields.io/badge/AstrBot-Plugin-805ad5?style=flat" alt="AstrBot Plugin" />
   <img src="https://img.shields.io/badge/OneBot-v11-49a6a6?style=flat" alt="OneBot v11" />
@@ -26,7 +26,7 @@
 
 **Airi Core** 是一款适用于 [AstrBot](https://github.com/AstrBotDevs/AstrBot) 的辅助插件，围绕 QQ 机器人常见的交互场景提供一组可以独立开关的功能：AI 对话唤醒（@Bot / 关键词）、LLM 主动 @ 与禁言、好友申请和群邀请审批、入群欢迎、戳一戳排行榜及可选互动里程碑，以及 QQ 空间新说说自动点赞。
 
-无需为了这些功能单独拼接多套脚本；插件提供常驻的 **Airi 控制中心 🌸**，在 AstrBot 原生 WebUI 中集中管理各项功能，不需要再单独开启 WebUI。
+无需为了这些功能单独拼接多套脚本；插件提供常驻的 **Airi 控制中心 🌸**，在 AstrBot 原生 WebUI 中集中管理各项功能，不需要再单独开启 WebUI。控制中心采用 shadcn/ui、React 静态构建与 Tailwind CSS，专为桌面端设计，提供爱莉主题插画、亮暗主题与独立的里程碑规则/记录/排行/统计页面。运行时无需 Node.js 或外部 CDN。
 
 > [!NOTE]
 > 本插件主要面向 **QQ / OneBot v11（aiocqhttp）** 环境，并兼容部分 **SnowLuma** 上报方式。不同接入端的事件和接口支持情况可能不同。QQ 空间功能依赖非官方接口，不能保证覆盖所有动态。
@@ -383,8 +383,11 @@ sudo apt install -y fonts-noto-cjk
 
 ## 🧭 版本与维护
 
+修改前端时，在仓库根目录执行 `npm --prefix frontend ci`、`npm --prefix frontend run build`，将 `frontend/dist/index.html` 更新至 `views/Airi控制中心🌸/index.html`。最终产物是自包含的原生 View；`frontend/dist/preview.html` 为本地演示，不包含真实数据、不用于线上部署。
+
 | 版本 | 重点改进 |
 | :--- | :--- |
+| **v1.6.1** | 桌面控制中心视觉重构：shadcn/ui 组件、玻璃风格、爱莉主题插画、亮暗主题与戳一戳分区；保留现有业务接口、权限和数据 |
 | **v1.6.0** | 戳一戳互动里程碑：每日及累计统计、秒级可选禁言、固定/LLM 独立回复与快捷模板，兼容旧规则及统计 |
 | **v1.5.1** | 新增新好友帮助：收到好友添加成功通知后发送一次现有帮助内容，支持持久化去重、独立开关与开启确认。 |
 | **v1.5.0** | 重构桌面端原生控制中心；修复 AstrBot iframe 沙箱内确认操作与刷新后自动禁言开关锁定，改进配置草稿、状态同步及失败恢复；新增真实 Chromium 浏览器回归测试 |
