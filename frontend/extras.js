@@ -16,4 +16,18 @@
  };
  new MutationObserver(update).observe(document.getElementById("page-title"),{childList:true,characterData:true,subtree:true});
  update();
+ // Sidebar is independent of the bridge and the active settings draft.
+ const app=document.querySelector(".app");
+ const toggle=document.getElementById("sidebar-toggle");
+ let collapsed=false;
+ function setSidebar(next){
+   collapsed=!!next;
+   app.classList.toggle("sidebar-collapsed",collapsed);
+   toggle.setAttribute("aria-expanded",String(!collapsed));
+   const label=collapsed?"展开导航栏":"收起导航栏";
+   toggle.setAttribute("aria-label",label);
+   toggle.title=label;
+ }
+ toggle.addEventListener("click",()=>setSidebar(!collapsed));
+ setSidebar(false);
 })();

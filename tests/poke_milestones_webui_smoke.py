@@ -747,6 +747,151 @@ def test_character_artwork_and_poke_tabs(browser: Browser, url: str):
         assert not posts(frame)
 
 
+def test_sidebar_collapse_and_themed_scroll(browser: Browser, url: str):
+    with fixture_page(browser, url, 1280) as (page, frame):
+        toggle = frame.locator("#sidebar-toggle")
+        sidebar = frame.locator("#control-sidebar")
+        app = frame.locator(".app")
+        expect(toggle).to_have_attribute("aria-expanded", "true")
+        expect(toggle).to_have_attribute("aria-controls", "control-sidebar")
+        nav(frame, "poke")
+        frame.locator('[data-poke-tab="ranks"]').click()
+        toggle.click()
+        expect(toggle).to_have_attribute("aria-expanded", "false")
+        expect(toggle).to_have_attribute("aria-label", "展开导航栏")
+        frame.wait_for_function("document.querySelector('#control-sidebar').getBoundingClientRect().width < 100")
+        expect(frame.locator("#poke-daily-users")).to_be_visible()
+        expect(sidebar.locator('[data-view="poke"]')).to_have_attribute("aria-current", "page")
+        expect(sidebar.locator('[data-view="poke"] span')).not_to_be_visible()
+        assert sidebar.locator('[data-view="poke"]').get_attribute("aria-label") == "戳一戳与排行"
+        for name in ("chat", "moderation", "requests", "qzone", "overview"):
+            nav(frame, name)
+        toggle.click()
+        expect(toggle).to_have_attribute("aria-expanded", "true")
+        frame.wait_for_function("document.querySelector('#control-sidebar').getBoundingClientRect().width > 190")
+        expect(sidebar.locator('[data-view="overview"] span')).to_be_visible()
+        page.set_viewport_size({"width": 1100, "height": 450})
+        scroller = frame.locator(".sidebar-scroll")
+        themes = []
+        for dark in (False, True):
+            frame.evaluate("(dark) => qa.dark(dark)", dark)
+            frame.wait_for_function("document.querySelector('.sidebar-scroll').scrollHeight > document.querySelector('.sidebar-scroll').clientHeight")
+            themes.append(scroller.evaluate("el => getComputedStyle(el).scrollbarColor"))
+            assert scroller.evaluate("el => getComputedStyle(el).scrollbarWidth") == "thin"
+            scroller.evaluate("el => el.scrollTop = el.scrollHeight")
+            expect(sidebar.locator('[data-view="qzone"]')).to_be_visible()
+            nav(frame, "qzone")
+            nav(frame, "overview")
+            assert frame.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        assert themes[0] != themes[1], themes
+        assert not posts(frame)
+
+
+def test_chibi_accents_are_embedded_and_do_not_obstruct(browser: Browser, url: str):
+    with fixture_page(browser, url, 1440) as (page, frame):
+        page.set_viewport_size({"width": 1440, "height": 950})
+        expect(frame.locator("#refresh")).to_be_enabled()
+        expect(frame.locator(".chibi-wave")).to_be_visible()
+        assert frame.evaluate(r"""async () => {
+            const value = getComputedStyle(document.documentElement).getPropertyValue("--airi-chibis");
+            const match = /data:image\/webp;base64,[^"')]+/.exec(value);
+            if (!match) return false;
+            const image = new Image(); image.src = match[0]; await image.decode();
+            return image.naturalHeight >= 400 && image.naturalWidth === image.naturalHeight * 3;
+        }""")
+        assert frame.locator("#request-summary").evaluate("el => getComputedStyle(el,'::before').backgroundImage.startsWith('url(')")
+        nav(frame, "poke")
+        expect(frame.locator(".chibi-cheer")).to_be_visible()
+        expect(frame.locator("#milestone-global")).to_be_enabled()
+        for dark in (False, True):
+            frame.evaluate("(dark) => qa.dark(dark)", dark)
+            for width in (1440, 1100):
+                page.set_viewport_size({"width": width, "height": 950})
+                assert frame.evaluate("""() => {
+                    const art = document.querySelector('.chibi-cheer').getBoundingClientRect();
+                    const toggle = document.querySelector('.poke-switch').getBoundingClientRect();
+                    const title = document.querySelector('.interaction-panel .panel-head').getBoundingClientRect();
+                    return art.left >= Math.max(toggle.right, title.right) && document.documentElement.scrollWidth <= window.innerWidth;
+                }""")
+        frame.locator("#sidebar-toggle").click()
+        expect(frame.locator(".chibi-wave")).not_to_be_visible()
+        frame.locator("#sidebar-toggle").click()
+        page.set_viewport_size({"width": 1100, "height": 700})
+        expect(frame.locator(".chibi-wave")).not_to_be_visible()
+        nav(frame, "requests")
+        approve = frame.locator('[data-request-approve="A001"]')
+        expect(approve).to_be_enabled()
+        assert not posts(frame)
+        approve.click()
+        expect_confirmation(frame, 0)
+        accept(frame)
+        empty = frame.locator("#requests-table > .empty")
+        expect(empty).to_have_text("暂无待处理请求。")
+        assert empty.evaluate("el => getComputedStyle(el,'::before').backgroundImage.startsWith('url(')")
+        assert len(posts(frame)) == 1
+
+
+def test_daily_outfits_adapt_to_available_space(browser: Browser, url: str):
+    with fixture_page(browser, url, 1440) as (page, frame):
+        page.set_viewport_size({"width": 1440, "height": 1000})
+        expect(frame.locator("#refresh")).to_be_enabled()
+        assert frame.evaluate(r"""async () => {
+            const value = getComputedStyle(document.documentElement).getPropertyValue("--airi-daily");
+            const match = /data:image\/webp;base64,[^"')]+/.exec(value);
+            if (!match) return false;
+            const image = new Image(); image.src = match[0]; await image.decode();
+            return image.naturalHeight >= 800 && image.naturalWidth === image.naturalHeight;
+        }""")
+        assert frame.locator(".daily-cozy").evaluate("el => getComputedStyle(el).backgroundPosition === '0% 0%'")
+        assert frame.locator("#request-summary").evaluate("el => getComputedStyle(el,'::before').backgroundPosition === '100% 0%'")
+        nav(frame, "poke")
+        frame.locator('[data-poke-tab="settings"]').click()
+        expect(frame.locator(".stats-art")).to_be_visible()
+        for width in (1440, 1100):
+            page.set_viewport_size({"width": width, "height": 1000})
+            assert frame.evaluate("""() => {
+                const fields = document.querySelector('.stats-fields').getBoundingClientRect();
+                const art = document.querySelector('.stats-art').getBoundingClientRect();
+                const foot = document.querySelector('[data-section=poke_settings] .form-foot').getBoundingClientRect();
+                return art.left >= fields.right && art.bottom <= foot.top &&
+                    document.documentElement.scrollWidth <= window.innerWidth;
+            }""")
+        expect(frame.locator("#poke-limit")).to_be_enabled()
+        frame.locator("#poke-limit").fill("50")
+        expect(frame.locator('[data-section=poke_settings] button[type=submit]')).to_be_enabled()
+        frame.locator('[data-poke-tab="history"]').click()
+        page.set_viewport_size({"width": 1440, "height": 1000})
+        for dark in (False, True):
+            frame.evaluate("(dark) => qa.dark(dark)", dark)
+            expect(frame.locator(".history-art")).to_be_visible()
+            assert frame.evaluate("""() => {
+                const art = document.querySelector('.history-art').getBoundingClientRect();
+                const panel = document.querySelector('[data-poke-page=history]>.panel').getBoundingClientRect();
+                return art.top >= panel.bottom && art.bottom <= window.innerHeight &&
+                    document.documentElement.scrollHeight <= window.innerHeight + 1;
+            }""")
+        page.set_viewport_size({"width": 1100, "height": 570})
+        expect(frame.locator(".history-art")).not_to_be_visible()
+        page.set_viewport_size({"width": 1440, "height": 1000})
+        expect(frame.locator(".history-art")).to_be_visible()
+        # A full history consumes the same room: decoration must disappear, not
+        # cover rows or add extra scroll height under them.
+        assert frame.evaluate("""() => {
+            const body = document.querySelector('#milestone-history tbody');
+            if (!body || !body.firstElementChild) return false;
+            for(let i=0;i<50;i++) body.append(body.firstElementChild.cloneNode(true));
+            return true;
+        }""")
+        expect(frame.locator(".history-art")).not_to_be_visible()
+        assert frame.evaluate("""() => document.querySelector('.history-room').getBoundingClientRect().height < 1""")
+        frame.locator('[data-poke-tab="settings"]').click()
+        expect(frame.locator("#poke-limit")).to_have_value("50")
+        page.set_viewport_size({"width": 900, "height": 1000})
+        expect(frame.locator(".stats-art")).not_to_be_visible()
+        expect(frame.locator("#poke-limit")).to_be_visible()
+        assert not posts(frame)
+
+
 TESTS = (
     test_refresh_unlocks_global,
     test_global_confirmation_cancel_success_and_retry,
@@ -758,6 +903,9 @@ TESTS = (
     test_friend_welcome_opt_in,
     test_navigation_rank_identity_and_desktop_layout,
     test_character_artwork_and_poke_tabs,
+    test_sidebar_collapse_and_themed_scroll,
+    test_chibi_accents_are_embedded_and_do_not_obstruct,
+    test_daily_outfits_adapt_to_available_space,
 )
 
 

@@ -34,8 +34,10 @@ const options:HTMLReactParserOptions = {
  }
 }
 const shell=renderToStaticMarkup(<>{parse(fs.readFileSync("shell.html","utf8"),options)}</>)
-const portrait=fs.readFileSync("assets/airi-hero.webp").toString("base64")
-const css=':root{--airi-portrait:url("data:image/webp;base64,'+portrait+'")}'+fs.readFileSync("tailwind.out.css","utf8").replaceAll("</style","<\\/style")+fs.readFileSync("glass.css","utf8")
+// Inline artwork so AstrBot's sandboxed Plugin View needs no extra asset requests.
+const images = { "airi-portrait":"airi-hero.webp", "airi-chibis":"airi-chibi-sheet.webp", "airi-daily":"airi-daily-sheet.webp" }
+const artwork=Object.entries(images).map(([key,file])=>`--${key}:url("data:image/webp;base64,${fs.readFileSync(path.join("assets",file)).toString("base64")}")`).join(";")
+const css=':root{'+artwork+'}'+fs.readFileSync("tailwind.out.css","utf8").replaceAll("</style","<\\/style")+fs.readFileSync("glass.css","utf8")
 const logic=fs.readFileSync("controller.js","utf8")+fs.readFileSync("extras.js","utf8")
 const doc=(sdk:string)=>'<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Airi 控制中心</title><style>'+css+'</style></head><body>'+shell+sdk+'<script>'+logic+'</script></body></html>'
 fs.mkdirSync("dist",{recursive:true})
