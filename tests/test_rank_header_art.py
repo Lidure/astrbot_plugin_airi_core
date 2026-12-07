@@ -7,6 +7,8 @@ from unittest.mock import patch
 from PIL import Image, ImageChops, ImageDraw
 
 import poke_stats
+import rank_backgrounds
+import group_rank_renderer
 from avatar_rank_renderer import render_poke_rank_image
 from group_rank_renderer import render_group_rank_image
 
@@ -104,12 +106,16 @@ class RankHeaderArtTests(unittest.TestCase):
             for render in (render_poke_rank_image, render_group_rank_image):
                 kwargs = dict(title="今日Poke榜", subtitle="今日榜",
                               summary=summary, avatar_cache=_NoNetworkCache())
-                art = render(tmp / "art.png", **kwargs)
+                skin = (rank_backgrounds.RANK_THEMES[0], None)
+                renderer_module = (poke_stats if render is render_poke_rank_image else group_rank_renderer)
+                with patch.object(renderer_module, "choose_rank_background", return_value=skin):
+                    art = render(tmp / "art.png", **kwargs)
                 for invalid in (tmp / "missing.png", corrupt):
                     with self.subTest(renderer=render.__module__, asset=invalid.name):
                         poke_stats._load_rank_header_art.cache_clear()
                         try:
-                            with patch.object(poke_stats, "RANK_HEADER_ART_PATHS", (invalid,)):
+                            with patch.object(poke_stats, "RANK_HEADER_ART_PATHS", (invalid,)), \
+                                 patch.object(renderer_module, "choose_rank_background", return_value=skin):
                                 fallback = render(tmp / "fallback.png", **kwargs)
                         finally:
                             poke_stats._load_rank_header_art.cache_clear()

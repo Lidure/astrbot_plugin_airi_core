@@ -10,7 +10,7 @@
 
 <p>
   <a href="https://github.com/Lidure/astrbot_plugin_airi_core/actions/workflows/tests.yml"><img src="https://github.com/Lidure/astrbot_plugin_airi_core/actions/workflows/tests.yml/badge.svg" alt="Tests" /></a>
-  <img src="https://img.shields.io/badge/version-v1.6.4-f08aab?style=flat" alt="Version v1.6.4" />
+  <img src="https://img.shields.io/badge/version-v1.6.5-f08aab?style=flat" alt="Version v1.6.5" />
   <img src="https://img.shields.io/badge/Python-3.10%20%7C%203.12-5575ad?style=flat" alt="Python 3.10 / 3.12 CI" />
   <img src="https://img.shields.io/badge/AstrBot-Plugin-805ad5?style=flat" alt="AstrBot Plugin" />
   <img src="https://img.shields.io/badge/OneBot-v11-49a6a6?style=flat" alt="OneBot v11" />
@@ -388,6 +388,7 @@ sudo apt install -y fonts-noto-cjk
 
 | 版本 | 重点改进 |
 | :--- | :--- |
+| **v1.6.5** | 个人与群聊 Poke 榜单新增 15 款亮暗随机玻璃风主题（保留 9 款标题插画），真实数据与头像动态绘制；支持不同榜单高度和素材缺失回退 |
 | **v1.6.4** | Poke 排行榜标题精简，增大插画区域；9 款爱莉横幅按随机顺序轮换，包含不同服装、发型和动作，并兼容插画缺失时的正常出图 |
 | **v1.6.3** | 六个主页面增加独立的爱莉横向主题插画，随实际标题空间自动适配，兼容亮暗主题和侧栏收起；不改变业务功能、配置或数据 |
 | **v1.6.2** | 可收起侧栏与主题滚动条、多服装爱莉原创插画、统计页及执行记录留白自适应；保持功能逻辑、权限与配置不变 |

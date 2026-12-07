@@ -9,6 +9,7 @@ from typing import Any, Awaitable, Callable
 from PIL import Image, ImageDraw
 
 if __package__:
+    from .rank_backgrounds import choose_rank_background, create_rank_canvas, palette, glass_panel, draw_rank_track
     from .avatar_cache import QqAvatarCache, qq_group_avatar_url
     from .rank_avatars import paste_circular_avatar
     from .poke_stats import (
@@ -19,6 +20,7 @@ if __package__:
         draw_rank_header,
     )
 else:
+    from rank_backgrounds import choose_rank_background, create_rank_canvas, palette, glass_panel, draw_rank_track
     from avatar_cache import QqAvatarCache, qq_group_avatar_url
     from rank_avatars import paste_circular_avatar
     from poke_stats import (
@@ -132,19 +134,12 @@ def render_group_rank_image(
     footer_y = list_top + list_h + gap
     height = footer_y + footer_h + 32
 
-    image = Image.new("RGB", (width, height), "#FFF8FC")
+    theme, source = choose_rank_background()
+    colors = palette(theme)
+    image = create_rank_canvas(width, height, theme, source)
     draw = ImageDraw.Draw(image)
-    for y in range(height):
-        fraction = y / max(1, height - 1)
-        light = (255, 247, 252)
-        dark = (246, 243, 255)
-        color = tuple(round(light[i] + (dark[i] - light[i]) * fraction) for i in range(3))
-        draw.line((0, y, width, y), fill=color)
-
-    draw.ellipse((790, -45, 1015, 180), fill="#FDE3EF")
-    draw.ellipse((-70, height - 180, 130, height + 20), fill="#EDE7FF")
     draw_rank_header(image, (left, top, right, top + header_h), title=title,
-                     subtitle=subtitle, updated_at=summary.get("updated_at"))
+                     subtitle=subtitle, updated_at=summary.get("updated_at"), colors=colors)
 
     subtitle_font = _load_font(20)
     small_font = _load_font(18)
@@ -154,44 +149,37 @@ def render_group_rank_image(
     stat_label_font = _load_font(17)
     stat_value_font = _load_font(29, True)
 
-    draw.rounded_rectangle(
-        (left + 3, list_top + 6, right + 3, list_top + list_h + 6),
-        radius=28, fill="#E8DCE8"
-    )
-    draw.rounded_rectangle(
-        (left, list_top, right, list_top + list_h), radius=28, fill="#FFFFFF"
-    )
+    glass_panel(image, (left, list_top, right, list_top + list_h), 28,
+                colors["panel"], colors["border"])
 
     if not entries:
         draw.text(
             (left + 48, list_top + 50), "暂无群聊 Poke 记录",
-            font=name_font, fill="#493E54"
+            font=name_font, fill=colors["name"]
         )
         draw.text(
             (left + 48, list_top + 94), "有人在群聊中戳 Bot 后就会出现排名～",
-            font=subtitle_font, fill="#8C8194"
+            font=subtitle_font, fill=colors["muted"]
         )
     else:
         medals = ("#F8C95F", "#C8CFDE", "#DCA47B")
-        max_count = max(int(count) for _, count in entries)
+        max_count = max(int(count) for _, count in entries) or 1
         for position, (raw_group_id, raw_count) in enumerate(entries, start=1):
             group_id = str(raw_group_id)
             count = int(raw_count)
             y = list_top + 18 + (position - 1) * row_h
-            draw.rounded_rectangle(
-                (left + 20, y, right - 20, y + 60), radius=19,
-                fill="#FFF4F8" if position <= 3 else "#FAF8FC"
-            )
+            glass_panel(image, (left + 20, y, right - 20, y + 60), 19,
+                        colors["row_top"] if position <= 3 else colors["row"])
             circle_x = left + 42
             circle_y = y + 10
             draw.ellipse(
                 (circle_x, circle_y, circle_x + 40, circle_y + 40),
-                fill=medals[position - 1] if position <= 3 else "#E9E4EE"
+                fill=medals[position - 1] if position <= 3 else colors["badge"]
             )
             x, rank_y = center_text_xy(
                 draw, str(position), rank_font, (circle_x + 20, circle_y + 20)
             )
-            draw.text((x, rank_y), str(position), font=rank_font, fill="#4B4051")
+            draw.text((x, rank_y), str(position), font=rank_font, fill=colors["badge_text"] if position <= 3 or not theme.dark else colors["title"])
 
             paste_circular_avatar(
                 image,
@@ -204,33 +192,25 @@ def render_group_rank_image(
                 name = "未知群聊"
             draw.text(
                 (left + 170, y + 4), _truncate_label(name, 14),
-                font=name_font, fill="#3B3242"
+                font=name_font, fill=colors["name"]
             )
             draw.text(
                 (left + 172, y + 36), f"群号 {group_id}",
-                font=small_font, fill="#918697"
+                font=small_font, fill=colors["muted"]
             )
 
             bar_left, bar_right = left + 565, right - 148
-            draw.rounded_rectangle(
-                (bar_left, y + 25, bar_right, y + 37),
-                radius=6, fill="#EEE8F1"
-            )
-            ratio = max(0.06, count / max(1, max_count))
-            draw.rounded_rectangle(
-                (bar_left, y + 25, bar_left + int((bar_right - bar_left) * ratio), y + 37),
-                radius=6, fill="#F29BB9" if position <= 3 else "#C2AFE9"
-            )
+            draw_rank_track(image, (bar_left, y + 25, bar_right, y + 37),
+                            colors, count / max_count, position <= 3)
             text = f"{count} 次"
             text_width = draw.textbbox((0, 0), text, font=count_font)[2]
             draw.text(
                 (right - 44 - text_width, y + 11),
-                text, font=count_font, fill="#F05F95"
+                text, font=count_font, fill=colors["count"]
             )
 
-    draw.rounded_rectangle(
-        (left, footer_y, right, footer_y + footer_h), radius=26, fill="#FFFFFF"
-    )
+    glass_panel(image, (left, footer_y, right, footer_y + footer_h), 26,
+                colors["panel"], colors["border"])
     label = "今日被戳" if summary.get("is_daily") else "历史被戳"
     stats = [
         (label, f"{int(summary.get('total_pokes', 0))} 次"),
@@ -243,15 +223,15 @@ def render_group_rank_image(
         if i:
             draw.line(
                 (x - 12, footer_y + 26, x - 12, footer_y + footer_h - 26),
-                fill="#EFE8F1", width=2
+                fill=colors["divide"], width=2
             )
         draw.text(
             (x + 12, footer_y + 27), stat_label,
-            font=stat_label_font, fill="#918697"
+            font=stat_label_font, fill=colors["muted"]
         )
         draw.text(
             (x + 12, footer_y + 60), stat_value,
-            font=stat_value_font, fill="#4A3E52"
+            font=stat_value_font, fill=colors["stat"]
         )
 
     temp_output = output.with_name(output.stem + ".tmp" + output.suffix)

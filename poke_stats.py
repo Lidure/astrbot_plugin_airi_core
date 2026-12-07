@@ -12,6 +12,13 @@ from typing import Any
 
 from PIL import Image, ImageDraw, ImageFont
 
+if __package__:
+    from .rank_backgrounds import choose_rank_background, create_rank_canvas, palette, glass_panel, draw_rank_track
+    from .rank_avatars import paste_circular_avatar
+else:
+    from rank_backgrounds import choose_rank_background, create_rank_canvas, palette, glass_panel, draw_rank_track
+    from rank_avatars import paste_circular_avatar
+
 
 STATS_CUTOFF_HOUR = 4
 RANK_HEADER_HEIGHT = 180
@@ -477,11 +484,16 @@ def _draw_fitted_header_text(
 
 def draw_rank_header(
     image: Image.Image, box: tuple[int, int, int, int], *,
-    title: str, subtitle: str, updated_at: Any,
+    title: str, subtitle: str, updated_at: Any, colors: dict | None = None,
 ) -> None:
     """Shared illustrated header for personal and group Poke leaderboards."""
     left, top, right, bottom = box
-    _rounded_gradient(image, box, "#FFE8F1", "#E5DFFF", 30)
+    if colors is None:
+        _rounded_gradient(image, box, "#FFE8F1", "#E5DFFF", 30)
+        title_color, subtitle_color = "#57334E", "#80536D"
+    else:
+        glass_panel(image, box, 30, colors["header"], colors["border"])
+        title_color, subtitle_color = colors["title"], colors["muted"]
     x = left + 34
     text_right = right - 34
     art = _choose_rank_header_art(RANK_HEADER_ART_WIDTH, bottom - top - 8)
@@ -492,10 +504,10 @@ def draw_rank_header(
         text_right = art_x - 18
     draw = ImageDraw.Draw(image)
     max_width = text_right - x
-    _draw_fitted_header_text(draw, title, x, top + 31, max_width, 42, 27, "#57334E", bold=True)
-    _draw_fitted_header_text(draw, subtitle, x, top + 88, max_width, 21, 16, "#80536D")
+    _draw_fitted_header_text(draw, title, x, top + 31, max_width, 42, 27, title_color, bold=True)
+    _draw_fitted_header_text(draw, subtitle, x, top + 88, max_width, 21, 16, subtitle_color)
     _draw_fitted_header_text(draw, format_rank_updated_label(updated_at), x, top + 128,
-                             max_width, 18, 14, "#80536D")
+                             max_width, 18, 14, subtitle_color)
 
 
 def build_rank_footer_stats(summary: dict[str, Any], rank_limit: int) -> list[tuple[str, str]]:
@@ -532,6 +544,7 @@ def render_poke_rank_image(
     subtitle: str,
     summary: dict[str, Any],
     rank_limit: int = 10,
+    avatar_paths: dict[str, str | None] | None = None,
 ) -> Path:
     output = Path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -550,23 +563,15 @@ def render_poke_rank_image(
     gap = 20
     height = top_margin + header_h + gap + list_h + gap + query_h + (gap if query_h else 0) + footer_h + 32
 
-    image = Image.new("RGB", (width, height), "#FFF8FC")
+    theme, source = choose_rank_background()
+    colors = palette(theme)
+    image = create_rank_canvas(width, height, theme, source)
     draw = ImageDraw.Draw(image)
-
-    bg_top = (255, 247, 252)
-    bg_bottom = (246, 243, 255)
-    for y in range(height):
-        t = y / max(1, height - 1)
-        color = tuple(round(bg_top[i] + (bg_bottom[i] - bg_top[i]) * t) for i in range(3))
-        draw.line((0, y, width, y), fill=color)
-
-    draw.ellipse((790, -45, 1015, 180), fill="#FDE3EF")
-    draw.ellipse((-70, height - 180, 130, height + 20), fill="#EDE7FF")
 
     left, right = 34, width - 34
     header_box = (left, top_margin, right, top_margin + header_h)
     draw_rank_header(image, header_box, title=title, subtitle=subtitle,
-                     updated_at=summary.get("updated_at"))
+                     updated_at=summary.get("updated_at"), colors=colors)
 
     small_font = _load_font(18, False)
     rank_font = _load_font(21, True)
@@ -576,70 +581,80 @@ def render_poke_rank_image(
     stat_label_font = _load_font(17, False)
 
     list_top = top_margin + header_h + gap
-    draw.rounded_rectangle((left + 3, list_top + 6, right + 3, list_top + list_h + 6), radius=28, fill="#E8DCE8")
-    draw.rounded_rectangle((left, list_top, right, list_top + list_h), radius=28, fill="#FFFFFF")
+    glass_panel(image, (left, list_top, right, list_top + list_h), 28, colors["panel"], colors["border"])
 
     if not entries:
         empty_font = _load_font(25, True)
         hint_font = _load_font(20, False)
-        draw.text((left + 48, list_top + 50), "还没有 Poke 记录", font=empty_font, fill="#493E54")
-        draw.text((left + 48, list_top + 94), "快来戳一戳，让排行榜热闹起来吧～", font=hint_font, fill="#8C8194")
+        draw.text((left + 48, list_top + 50), "还没有 Poke 记录", font=empty_font, fill=colors["name"])
+        draw.text((left + 48, list_top + 94), "快来戳一戳，让排行榜热闹起来吧～", font=hint_font, fill=colors["muted"])
     else:
         max_count = max(int(count) for _, count in entries) or 1
         medal_fills = ("#F8C95F", "#C8CFDE", "#DCA47B")
         for index, (user_id, count) in enumerate(entries, start=1):
             y = list_top + 18 + (index - 1) * row_h
             row_box = (left + 20, y, right - 20, y + 60)
-            row_fill = "#FFF4F8" if index <= 3 else "#FAF8FC"
-            draw.rounded_rectangle(row_box, radius=19, fill=row_fill)
+            glass_panel(image, row_box, 19, colors["row_top"] if index <= 3 else colors["row"])
 
             badge_x = left + 42
             badge_y = y + 10
-            badge_fill = medal_fills[index - 1] if index <= 3 else "#E9E4EE"
+            badge_fill = medal_fills[index - 1] if index <= 3 else colors["badge"]
             draw.ellipse((badge_x, badge_y, badge_x + 40, badge_y + 40), fill=badge_fill)
             rank_text = str(index)
             rank_xy = center_text_xy(
                 draw, rank_text, rank_font, (badge_x + 20, badge_y + 20)
             )
-            draw.text(rank_xy, rank_text, font=rank_font, fill="#4B4051")
+            draw.text(rank_xy, rank_text, font=rank_font, fill=colors["badge_text"] if index <= 3 or not theme.dark else colors["title"])
 
             display_name = privacy_safe_label(user_id, display_names.get(str(user_id)))
-            display_name = _truncate_label(display_name)
-            draw.text((left + 102, y + 13), display_name, font=body_font, fill="#3B3242")
+            if avatar_paths is not None:
+                paste_circular_avatar(image, avatar_paths.get(str(user_id)),
+                                      (left + 94, y + 8, left + 138, y + 52))
+                x = left + 150
+                display_name = _truncate_label(display_name, 10)
+            else:
+                x = left + 102
+                display_name = _truncate_label(display_name)
+            draw.text((x, y + 13), display_name, font=body_font, fill=colors["name"])
 
             bar_left = left + 420
             bar_right = right - 150
             bar_y = y + 24
-            draw.rounded_rectangle((bar_left, bar_y, bar_right, bar_y + 12), radius=6, fill="#EEE8F1")
-            ratio = max(0.06, int(count) / max_count)
-            fill_right = bar_left + int((bar_right - bar_left) * ratio)
-            draw.rounded_rectangle((bar_left, bar_y, fill_right, bar_y + 12), radius=6, fill="#F29BB9" if index <= 3 else "#C2AFE9")
+            draw_rank_track(image, (bar_left, bar_y, bar_right, bar_y + 12),
+                            colors, int(count) / max_count, index <= 3)
 
             count_text = f"{int(count)} 次"
             cb = draw.textbbox((0, 0), count_text, font=count_font)
-            draw.text((right - 44 - (cb[2] - cb[0]), y + 11), count_text, font=count_font, fill="#F05F95")
+            draw.text((right - 44 - (cb[2] - cb[0]), y + 11), count_text, font=count_font, fill=colors["count"])
 
     current_y = list_top + list_h + gap
 
     if target_user_id:
-        draw.rounded_rectangle((left, current_y, right, current_y + query_h), radius=24, fill="#FFF0F6")
-        draw.text((left + 30, current_y + 20), "个人查询", font=small_font, fill="#A95E7A")
+        glass_panel(image, (left, current_y, right, current_y + query_h), 24,
+                    colors["query"], colors["border"])
+        draw.text((left + 30, current_y + 20), "个人查询", font=small_font, fill=colors["muted"])
         target_name = privacy_safe_label(target_user_id, display_names.get(str(target_user_id)))
-        target_name = _truncate_label(target_name, 16)
+        if avatar_paths is not None:
+            paste_circular_avatar(image, avatar_paths.get(str(target_user_id)),
+                                  (left + 142, current_y + 19, left + 190, current_y + 67))
+            target_name = _truncate_label(target_name, 12)
+        else:
+            target_name = _truncate_label(target_name, 16)
         query_text = f"{target_name}  累计 {int(target_user_count or 0)} 次"
         qb = draw.textbbox((0, 0), query_text, font=body_font)
-        draw.text((right - 30 - (qb[2] - qb[0]), current_y + 27), query_text, font=body_font, fill="#D94E83")
+        x = left + 205 if avatar_paths is not None else right - 30 - (qb[2] - qb[0])
+        draw.text((x, current_y + 27), query_text, font=body_font, fill=colors["count"])
         current_y += query_h + gap
 
-    draw.rounded_rectangle((left, current_y, right, current_y + footer_h), radius=26, fill="#FFFFFF")
+    glass_panel(image, (left, current_y, right, current_y + footer_h), 26, colors["panel"], colors["border"])
     stats = build_rank_footer_stats(summary, rank_limit)
     col_w = (right - left - 44) // 3
     for i, (label, value_text) in enumerate(stats):
         x = left + 22 + i * col_w
         if i:
-            draw.line((x - 12, current_y + 26, x - 12, current_y + footer_h - 26), fill="#EFE8F1", width=2)
-        draw.text((x + 12, current_y + 27), label, font=stat_label_font, fill="#918697")
-        draw.text((x + 12, current_y + 60), value_text, font=stat_value_font, fill="#4A3E52")
+            draw.line((x - 12, current_y + 26, x - 12, current_y + footer_h - 26), fill=colors["divide"], width=2)
+        draw.text((x + 12, current_y + 27), label, font=stat_label_font, fill=colors["muted"])
+        draw.text((x + 12, current_y + 60), value_text, font=stat_value_font, fill=colors["stat"])
 
     temp_output = output.with_name(output.stem + ".tmp" + output.suffix)
     image.save(temp_output, format="PNG", optimize=True)
