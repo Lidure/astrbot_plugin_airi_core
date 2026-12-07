@@ -892,6 +892,56 @@ def test_daily_outfits_adapt_to_available_space(browser: Browser, url: str):
         assert not posts(frame)
 
 
+def test_panoramic_headers_follow_navigation_without_adding_height(browser: Browser, url: str):
+    with fixture_page(browser, url, 1450) as (page, frame):
+        intro = frame.locator(".page-intro")
+        art = frame.locator(".page-intro-art")
+        expect(frame.locator("#refresh")).to_be_enabled()
+        expect(art).to_have_attribute("aria-hidden", "true")
+        variants = set()
+        for dark in (False, True):
+            frame.evaluate("(dark) => qa.dark(dark)", dark)
+            for name in ("overview", "chat", "moderation", "requests", "poke", "qzone"):
+                nav(frame, name)
+                expect(intro).to_have_attribute("data-intro-view", name)
+                expect(art).to_be_visible()
+                asset = art.evaluate(r"""async (el) => {
+                    const bg = getComputedStyle(el).backgroundImage;
+                    const expected = getComputedStyle(document.documentElement)
+                        .getPropertyValue('--airi-header-' + el.parentElement.dataset.introView).trim();
+                    const match = /data:image\/webp;base64,[^"')]+/.exec(bg);
+                    if (!match || !expected.includes(match[0])) return null;
+                    const img = new Image(); img.src = match[0]; await img.decode();
+                    return img.naturalWidth / img.naturalHeight >= 3.5 ? match[0].slice(-120) : null;
+                }""")
+                assert asset, f"Missing or incorrect panoramic image for {name}"
+                variants.add(asset)
+                assert intro.evaluate("""el => {
+                    const title = el.querySelector('.title');
+                    const art = el.querySelector('.page-intro-art');
+                    const t = title.getBoundingClientRect(), a = art.getBoundingClientRect(),
+                          band = el.getBoundingClientRect();
+                    const oldHeight = band.height;
+                    art.style.display = 'none';
+                    const newHeight = el.getBoundingClientRect().height;
+                    art.style.removeProperty('display');
+                    return a.left >= t.right && a.top >= band.top && a.bottom <= band.bottom
+                        && oldHeight === newHeight && getComputedStyle(art).pointerEvents === 'none'
+                        && document.documentElement.scrollWidth <= window.innerWidth;
+                }"""), f"Header artwork overlaps text or adds height: {name}"
+        assert len(variants) == 6
+        page.set_viewport_size({"width": 1100, "height": 860})
+        expect(art).to_be_visible()
+        page.set_viewport_size({"width": 900, "height": 860})
+        expect(art).not_to_be_visible()
+        frame.locator("#sidebar-toggle").click()
+        expect(art).to_be_visible()
+        expect(frame.locator("#qzone-scan")).to_be_enabled()
+        frame.locator("#sidebar-toggle").click()
+        expect(art).not_to_be_visible()
+        assert not posts(frame)
+
+
 TESTS = (
     test_refresh_unlocks_global,
     test_global_confirmation_cancel_success_and_retry,
@@ -906,6 +956,7 @@ TESTS = (
     test_sidebar_collapse_and_themed_scroll,
     test_chibi_accents_are_embedded_and_do_not_obstruct,
     test_daily_outfits_adapt_to_available_space,
+    test_panoramic_headers_follow_navigation_without_adding_height,
 )
 
 

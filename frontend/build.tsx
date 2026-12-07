@@ -35,7 +35,7 @@ const options:HTMLReactParserOptions = {
 }
 const shell=renderToStaticMarkup(<>{parse(fs.readFileSync("shell.html","utf8"),options)}</>)
 // Inline artwork so AstrBot's sandboxed Plugin View needs no extra asset requests.
-const images = { "airi-portrait":"airi-hero.webp", "airi-chibis":"airi-chibi-sheet.webp", "airi-daily":"airi-daily-sheet.webp" }
+const images = { "airi-portrait":"airi-hero.webp", "airi-chibis":"airi-chibi-sheet.webp", "airi-daily":"airi-daily-sheet.webp", ...Object.fromEntries(["overview","chat","moderation","requests","poke","qzone"].map(name=>["airi-header-"+name,"airi-header-"+name+".webp"])) }
 const artwork=Object.entries(images).map(([key,file])=>`--${key}:url("data:image/webp;base64,${fs.readFileSync(path.join("assets",file)).toString("base64")}")`).join(";")
 const css=':root{'+artwork+'}'+fs.readFileSync("tailwind.out.css","utf8").replaceAll("</style","<\\/style")+fs.readFileSync("glass.css","utf8")
 const logic=fs.readFileSync("controller.js","utf8")+fs.readFileSync("extras.js","utf8")

@@ -123,3 +123,19 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}bu
 .history-art{display:none;position:absolute;right:clamp(20px,5cqw,80px);bottom:4px;width:min(280px,42cqw,95cqh);aspect-ratio:1;opacity:.9}
 @container (min-height:190px) and (min-width:600px){.history-art{display:block}}
 @media(max-width:1180px){.main{min-height:calc(100vh - 24px)}}
+
+/* Panoramic page-head artwork: use the existing title band, never add a row.
+   The container query tracks real content width, including collapsed navigation. */
+.page-intro{position:relative;container-type:inline-size}
+.page-intro>.title{position:relative;z-index:1;min-width:0}
+.page-intro-art{display:none;position:absolute;right:0;inset-block:3px;width:min(43%,520px);pointer-events:none;user-select:none;background-image:var(--page-art);background-repeat:no-repeat;background-position:right center;background-size:contain;mask-image:linear-gradient(to bottom,transparent 0%,#000 5%,#000 91%,transparent 100%)}
+.page-intro[data-intro-view="overview"]{--page-art:var(--airi-header-overview)}
+.page-intro[data-intro-view="chat"]{--page-art:var(--airi-header-chat)}
+.page-intro[data-intro-view="moderation"]{--page-art:var(--airi-header-moderation)}
+.page-intro[data-intro-view="requests"]{--page-art:var(--airi-header-requests)}
+.page-intro[data-intro-view="poke"]{--page-art:var(--airi-header-poke)}
+.page-intro[data-intro-view="qzone"]{--page-art:var(--airi-header-qzone)}
+@container (min-width:760px){
+  .page-intro>.title{max-width:54%}
+  .page-intro-art{display:block}
+}
