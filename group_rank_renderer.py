@@ -12,21 +12,21 @@ if __package__:
     from .avatar_cache import QqAvatarCache, qq_group_avatar_url
     from .rank_avatars import paste_circular_avatar
     from .poke_stats import (
+        RANK_HEADER_HEIGHT,
         _load_font,
-        _rounded_gradient,
         _truncate_label,
         center_text_xy,
-        format_rank_updated_label,
+        draw_rank_header,
     )
 else:
     from avatar_cache import QqAvatarCache, qq_group_avatar_url
     from rank_avatars import paste_circular_avatar
     from poke_stats import (
+        RANK_HEADER_HEIGHT,
         _load_font,
-        _rounded_gradient,
         _truncate_label,
         center_text_xy,
-        format_rank_updated_label,
+        draw_rank_header,
     )
 
 
@@ -126,7 +126,7 @@ def render_group_rank_image(
     width = 960
     left, right = 34, 926
     top = 32
-    header_h, gap, row_h, footer_h = 150, 20, 76, 128
+    header_h, gap, row_h, footer_h = RANK_HEADER_HEIGHT, 20, 76, 128
     list_h = max(160, 28 + len(entries) * row_h)
     list_top = top + header_h + gap
     footer_y = list_top + list_h + gap
@@ -143,9 +143,9 @@ def render_group_rank_image(
 
     draw.ellipse((790, -45, 1015, 180), fill="#FDE3EF")
     draw.ellipse((-70, height - 180, 130, height + 20), fill="#EDE7FF")
-    _rounded_gradient(image, (left, top, right, top + header_h), "#FF84AF", "#B89CFF", 30)
+    draw_rank_header(image, (left, top, right, top + header_h), title=title,
+                     subtitle=subtitle, updated_at=summary.get("updated_at"))
 
-    title_font = _load_font(38, True)
     subtitle_font = _load_font(20)
     small_font = _load_font(18)
     rank_font = _load_font(21, True)
@@ -153,12 +153,6 @@ def render_group_rank_image(
     count_font = _load_font(27, True)
     stat_label_font = _load_font(17)
     stat_value_font = _load_font(29, True)
-
-    draw.text((left + 34, top + 28), title, font=title_font, fill="#FFFFFF")
-    draw.text((left + 36, top + 84), subtitle, font=subtitle_font, fill="#FFF7FB")
-    updated = format_rank_updated_label(summary.get("updated_at"))
-    updated_width = draw.textbbox((0, 0), updated, font=small_font)[2]
-    draw.text((right - updated_width - 32, top + 105), updated, font=small_font, fill="#FFF4FA")
 
     draw.rounded_rectangle(
         (left + 3, list_top + 6, right + 3, list_top + list_h + 6),

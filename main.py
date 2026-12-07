@@ -998,7 +998,7 @@ class Main(Star):
         )
         result = await self._render_rank_result(
             event,
-            title="Airi 今日 Poke 排行榜",
+            title="今日Poke榜",
             subtitle=self._group_rank_subtitle(summary, daily=True),
             summary=summary,
             scope=f"daily_group_{group_id}",
@@ -1028,7 +1028,7 @@ class Main(Star):
         )
         result = await self._render_rank_result(
             event,
-            title="Airi 今日 Poke 总排行榜",
+            title="今日Poke总榜",
             subtitle="所有群合计 · 今日总榜 · 每日 04:00 刷新",
             summary=summary,
             scope="daily_global",
@@ -1063,7 +1063,7 @@ class Main(Star):
         )
         result = await self._render_rank_result(
             event,
-            title="Airi 历史 Poke 排行榜",
+            title="历史Poke榜",
             subtitle=self._group_rank_subtitle(summary, daily=False),
             summary=summary,
             scope=f"history_group_{group_id}",
@@ -1093,7 +1093,7 @@ class Main(Star):
         )
         result = await self._render_rank_result(
             event,
-            title="Airi 历史 Poke 总排行榜",
+            title="历史Poke总榜",
             subtitle="所有群合计 · 历史总榜",
             summary=summary,
             scope="history_global",
@@ -1124,7 +1124,7 @@ class Main(Star):
             await asyncio.to_thread(
                 render_group_rank_image,
                 output_path,
-                title="Airi 今日群聊 Poke 排行榜" if daily else "Airi 历史群聊 Poke 排行榜",
+                title="今日群聊Poke榜" if daily else "历史群聊Poke榜",
                 subtitle="各群被戳次数 · 04:00 切日" if daily else "各群被戳次数 · 历史累计",
                 summary=summary,
                 rank_limit=rank_limit,

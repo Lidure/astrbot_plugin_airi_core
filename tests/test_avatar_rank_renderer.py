@@ -5,6 +5,7 @@ from pathlib import Path
 from PIL import Image
 
 from avatar_rank_renderer import render_poke_rank_image
+from poke_stats import RANK_HEADER_HEIGHT
 
 
 class FakeCache:
@@ -43,7 +44,7 @@ class AvatarRankRendererTests(unittest.TestCase):
                 avatar_cache=cache,
             )
             with Image.open(out) as image:
-                self.assertEqual(image.getpixel((150, 250)), (250, 10, 20))
+                self.assertEqual(image.getpixel((150, 100 + RANK_HEADER_HEIGHT)), (250, 10, 20))
             self.assertEqual(cache.calls, ["123"])
 
     def test_missing_avatar_still_draws_placeholder(self):
@@ -68,7 +69,7 @@ class AvatarRankRendererTests(unittest.TestCase):
                 avatar_cache=cache,
             )
             with Image.open(out) as image:
-                self.assertNotEqual(image.getpixel((150, 250)), (255, 244, 248))
+                self.assertNotEqual(image.getpixel((150, 100 + RANK_HEADER_HEIGHT)), (255, 244, 248))
 
     def test_only_visible_rows_are_fetched(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -121,9 +122,9 @@ class AvatarRankRendererTests(unittest.TestCase):
                 summary=summary,
                 avatar_cache=cache,
             )
-            # list_top=202, list_h=160, query_y=382; target avatar center=(200,425).
+            # The target avatar follows the shared header height and original list geometry.
             with Image.open(out) as image:
-                self.assertEqual(image.getpixel((200, 425)), (10, 30, 240))
+                self.assertEqual(image.getpixel((200, 275 + RANK_HEADER_HEIGHT)), (10, 30, 240))
             self.assertCountEqual(cache.calls, ["123", "999"])
 
 

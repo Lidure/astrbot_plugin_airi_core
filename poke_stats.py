@@ -3,15 +3,27 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import random
 from functools import lru_cache
 from datetime import datetime, timedelta
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 from PIL import Image, ImageDraw, ImageFont
 
 
 STATS_CUTOFF_HOUR = 4
+RANK_HEADER_HEIGHT = 180
+RANK_HEADER_ART_WIDTH = 510
+RANK_HEADER_ART_PATHS = tuple(
+    Path(__file__).resolve().parent / "assets" / f"airi-rank-{name}.png"
+    for name in ("header", "sailor", "cat", "stage", "notes",
+                 "summer", "flower", "rose", "braid")
+)
+_rank_header_lock = Lock()
+_rank_header_pending: list[Path] = []
+_rank_header_last: Path | None = None
 
 
 def stats_day_key(now: datetime | None = None, cutoff_hour: int = STATS_CUTOFF_HOUR) -> str:
@@ -407,6 +419,85 @@ def format_rank_updated_label(updated_at: Any, *, now: datetime | None = None) -
     return f"更新 {moment:%m-%d %H:%M}"
 
 
+@lru_cache(maxsize=24)
+def _load_rank_header_art(path: Path, max_width: int, max_height: int) -> Image.Image | None:
+    """Cache each resized local asset independently of the random selection."""
+    try:
+        with Image.open(path) as source:
+            art = source.convert("RGBA")
+        art.thumbnail((max_width, max_height), Image.Resampling.LANCZOS)
+        return art
+    except (OSError, ValueError):
+        return None
+
+
+def _choose_rank_header_art(max_width: int, max_height: int) -> Image.Image | None:
+    """Shuffle all available variants, avoiding adjacent repeats across shuffle rounds."""
+    global _rank_header_last
+    with _rank_header_lock:
+        available = {}
+        for path in RANK_HEADER_ART_PATHS:
+            art = _load_rank_header_art(path, max_width, max_height)
+            if art is not None:
+                available[path] = art
+        _rank_header_pending[:] = [p for p in _rank_header_pending if p in available]
+        if not available:
+            return None
+        if not _rank_header_pending:
+            _rank_header_pending.extend(available)
+            random.shuffle(_rank_header_pending)
+            if len(_rank_header_pending) > 1 and _rank_header_pending[-1] == _rank_header_last:
+                _rank_header_pending[0], _rank_header_pending[-1] = (
+                    _rank_header_pending[-1], _rank_header_pending[0]
+                )
+        path = _rank_header_pending.pop()
+        _rank_header_last = path
+        return available[path]
+
+
+def _draw_fitted_header_text(
+    draw: ImageDraw.ImageDraw, text: str, x: int, y: int,
+    max_width: int, size: int, min_size: int, color: str, *, bold: bool = False,
+) -> None:
+    """Fit actual glyph bounds to the reserved text area (rather than character count)."""
+    text = str(text).replace("\n", " ").replace("\r", " ")
+    for font_size in range(size, min_size - 1, -1):
+        font = _load_font(font_size, bold)
+        bbox = draw.textbbox((0, 0), text, font=font)
+        if bbox[2] - bbox[0] <= max_width:
+            break
+    else:
+        bbox = draw.textbbox((0, 0), text + "…", font=font)
+        while text and bbox[2] - bbox[0] > max_width:
+            text = text[:-1]
+            bbox = draw.textbbox((0, 0), text + "…", font=font)
+        text += "…"
+    draw.text((x - bbox[0], y - bbox[1]), text, font=font, fill=color)
+
+
+def draw_rank_header(
+    image: Image.Image, box: tuple[int, int, int, int], *,
+    title: str, subtitle: str, updated_at: Any,
+) -> None:
+    """Shared illustrated header for personal and group Poke leaderboards."""
+    left, top, right, bottom = box
+    _rounded_gradient(image, box, "#FFE8F1", "#E5DFFF", 30)
+    x = left + 34
+    text_right = right - 34
+    art = _choose_rank_header_art(RANK_HEADER_ART_WIDTH, bottom - top - 8)
+    if art is not None:
+        art_x = right - 20 - art.width
+        # The lower edge sits inside the rounded card, leaving a separate title column.
+        image.paste(art, (art_x, bottom - art.height - 3), art)
+        text_right = art_x - 18
+    draw = ImageDraw.Draw(image)
+    max_width = text_right - x
+    _draw_fitted_header_text(draw, title, x, top + 31, max_width, 42, 27, "#57334E", bold=True)
+    _draw_fitted_header_text(draw, subtitle, x, top + 88, max_width, 21, 16, "#80536D")
+    _draw_fitted_header_text(draw, format_rank_updated_label(updated_at), x, top + 128,
+                             max_width, 18, 14, "#80536D")
+
+
 def build_rank_footer_stats(summary: dict[str, Any], rank_limit: int) -> list[tuple[str, str]]:
     """Build the three compact footer stats shown on ranking cards."""
     total = int(summary.get("total_pokes", 0))
@@ -451,7 +542,7 @@ def render_poke_rank_image(
 
     width = 960
     top_margin = 32
-    header_h = 150
+    header_h = RANK_HEADER_HEIGHT
     row_h = 76
     list_h = max(160, 28 + len(entries) * row_h)
     query_h = 86 if target_user_id else 0
@@ -474,22 +565,15 @@ def render_poke_rank_image(
 
     left, right = 34, width - 34
     header_box = (left, top_margin, right, top_margin + header_h)
-    _rounded_gradient(image, header_box, "#FF84AF", "#B89CFF", 30)
+    draw_rank_header(image, header_box, title=title, subtitle=subtitle,
+                     updated_at=summary.get("updated_at"))
 
-    title_font = _load_font(38, True)
-    subtitle_font = _load_font(21, False)
     small_font = _load_font(18, False)
     rank_font = _load_font(21, True)
     body_font = _load_font(25, True)
     count_font = _load_font(27, True)
     stat_value_font = _load_font(29, True)
     stat_label_font = _load_font(17, False)
-
-    draw.text((left + 34, top_margin + 28), title, font=title_font, fill="white")
-    draw.text((left + 36, top_margin + 84), subtitle, font=subtitle_font, fill="#FFF7FB")
-    updated_text = format_rank_updated_label(summary.get("updated_at"))
-    updated_box = draw.textbbox((0, 0), updated_text, font=small_font)
-    draw.text((right - (updated_box[2] - updated_box[0]) - 32, top_margin + 105), updated_text, font=small_font, fill="#FFF4FA")
 
     list_top = top_margin + header_h + gap
     draw.rounded_rectangle((left + 3, list_top + 6, right + 3, list_top + list_h + 6), radius=28, fill="#E8DCE8")

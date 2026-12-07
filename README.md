@@ -10,7 +10,7 @@
 
 <p>
   <a href="https://github.com/Lidure/astrbot_plugin_airi_core/actions/workflows/tests.yml"><img src="https://github.com/Lidure/astrbot_plugin_airi_core/actions/workflows/tests.yml/badge.svg" alt="Tests" /></a>
-  <img src="https://img.shields.io/badge/version-v1.6.3-f08aab?style=flat" alt="Version v1.6.3" />
+  <img src="https://img.shields.io/badge/version-v1.6.4-f08aab?style=flat" alt="Version v1.6.4" />
   <img src="https://img.shields.io/badge/Python-3.10%20%7C%203.12-5575ad?style=flat" alt="Python 3.10 / 3.12 CI" />
   <img src="https://img.shields.io/badge/AstrBot-Plugin-805ad5?style=flat" alt="AstrBot Plugin" />
   <img src="https://img.shields.io/badge/OneBot-v11-49a6a6?style=flat" alt="OneBot v11" />
@@ -299,6 +299,7 @@ ww帮助
 - **统计对象**：只统计群友对机器人本人的戳一戳；群友相互戳一戳不计入。
 - **个人榜单**：当前群、所有群汇总、每日榜和历史榜，榜单图片带圆形 QQ 头像。
 - **跨群榜单**：以每个群戳机器人次数排名，可显示群头像。
+- **主题标题**：个人与群聊排行图片共用 9 款本地爱莉横幅插画（不同服装、动作及发型），随机轮换，每轮不重复且避免相邻两次重复；简化标题并增大插画展示区域，保留更新时间和统计范围，插画缺失或损坏时仍正常出图。
 - **昵称保护**：群聊排行图片优先显示群名片，跨群个人总榜显示 QQ 昵称；图片不展示用户完整 QQ 号。
 - **管理员 WebUI**：登录后的 Poke 排行同时显示 QQ 昵称 / 完整 QQ 号与群名称 / 完整群号。进入排行时按需获取名称并缓存，获取失败只显示号码；不改变群聊图片隐私保护。
 - **图片缓存**：头像缓存默认 24 小时；加载失败时优先用旧缓存或占位头像，不阻断排行榜生成。
@@ -387,6 +388,7 @@ sudo apt install -y fonts-noto-cjk
 
 | 版本 | 重点改进 |
 | :--- | :--- |
+| **v1.6.4** | Poke 排行榜标题精简，增大插画区域；9 款爱莉横幅按随机顺序轮换，包含不同服装、发型和动作，并兼容插画缺失时的正常出图 |
 | **v1.6.3** | 六个主页面增加独立的爱莉横向主题插画，随实际标题空间自动适配，兼容亮暗主题和侧栏收起；不改变业务功能、配置或数据 |
 | **v1.6.2** | 可收起侧栏与主题滚动条、多服装爱莉原创插画、统计页及执行记录留白自适应；保持功能逻辑、权限与配置不变 |
 | **v1.6.1** | 桌面控制中心视觉重构：shadcn/ui 组件、玻璃风格、爱莉主题插画、亮暗主题与戳一戳分区；保留现有业务接口、权限和数据 |
