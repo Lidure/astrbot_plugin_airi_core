@@ -294,6 +294,7 @@
     for (const section of document.querySelectorAll(".view")) {
       section.classList.toggle("active", section.id === "view-" + name);
     }
+    document.querySelector(".page-intro").dataset.introView = name;
     $("page-title").textContent = titles[name][0];
     $("page-subtitle").textContent = titles[name][1];
     window.scrollTo(0, 0);
