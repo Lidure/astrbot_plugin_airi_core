@@ -9,6 +9,7 @@ from PIL import Image
 
 from avatar_cache import QqAvatarCache, qq_avatar_url, qq_group_avatar_url
 from group_rank_renderer import render_group_rank_image
+from poke_stats import RANK_HEADER_HEIGHT
 
 
 def png_bytes(color=(240, 40, 80), size=(80, 80)):
@@ -111,11 +112,11 @@ class GroupAvatarRenderTests(unittest.TestCase):
                 ), rank_limit=2, avatar_cache=cache,
             )
             with Image.open(out) as image:
-                # first group row center: x=166, y=250; second row center y=326
-                self.assertEqual(image.getpixel((166, 250)), (250, 15, 45))
-                self.assertNotEqual(image.getpixel((166, 326)), (250, 15, 45))
+                # Row centers follow the shared header height.
+                self.assertEqual(image.getpixel((166, 100 + RANK_HEADER_HEIGHT)), (250, 15, 45))
+                self.assertNotEqual(image.getpixel((166, 176 + RANK_HEADER_HEIGHT)), (250, 15, 45))
                 # The corners of the avatar box must keep row background.
-                self.assertNotEqual(image.getpixel((144, 228)), (250, 15, 45))
+                self.assertNotEqual(image.getpixel((144, 78 + RANK_HEADER_HEIGHT)), (250, 15, 45))
             self.assertEqual(cache.calls, ["111", "222"])
 
     def test_fifty_groups_only_fetches_visible_group_avatars(self):

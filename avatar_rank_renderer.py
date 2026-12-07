@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw
 if __package__:
     from .avatar_cache import QqAvatarCache
     from .poke_stats import (
+        RANK_HEADER_HEIGHT,
         _load_font,
         _truncate_label,
         privacy_safe_label,
@@ -19,6 +20,7 @@ if __package__:
 else:
     from avatar_cache import QqAvatarCache
     from poke_stats import (
+        RANK_HEADER_HEIGHT,
         _load_font,
         _truncate_label,
         privacy_safe_label,
@@ -80,7 +82,7 @@ def render_poke_rank_image(
 
     left = 34
     top_margin = 32
-    header_h = 150
+    header_h = RANK_HEADER_HEIGHT
     gap = 20
     list_top = top_margin + header_h + gap
     row_h = 76
