@@ -61,6 +61,13 @@ class AiriControlCenterViewTests(unittest.TestCase):
         self.assertEqual([script["src"] for script in self.page.scripts if "src" in script], ["/api/plugin/page/bridge-sdk.js"])
         self.assertNotIn(".innerHTML", self.source)
 
+    def test_rule_editor_supports_scopes_seconds_and_independent_actions(self):
+        for name in ("scope", "mute_enabled", "mute_seconds", "message_enabled", "message", "llm_enabled"):
+            self.assertIn(f'name="{name}"', self.source)
+        self.assertIn('id="rule-preset"', self.source)
+        self.assertIn("百戳达人", self.source)
+        self.assertIn("累计", self.source)
+
     def test_bridge_sdk_loads_before_inline_initialization(self):
         # AstrBot 4.29.3 retargets an explicit canonical SDK URL to the
         # authenticated asset URL; if absent it injects it after inline JS.

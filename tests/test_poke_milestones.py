@@ -25,7 +25,7 @@ class MilestoneTests(unittest.TestCase):
     def test_defaults_and_validation(self):
         self.assertEqual(self.store.snapshot(), {"enabled": False, "rules": [], "history": []})
         rule = self.rule()
-        self.assertEqual((rule["tolerance"], rule["mute_minutes"], rule["llm_enabled"]), (2, 1, False))
+        self.assertEqual((rule["tolerance"], rule["mute_seconds"], rule["llm_enabled"]), (2, 60, False))
         for change in ({"target": True}, {"target": 0}, {"tolerance": -1},
                        {"mute_minutes": 0}, {"mute_minutes": 43201}, {"llm_enabled": "off"},
                        {"enabled": 1}, {"name": "  "}, {"prompt": []}, {"command": "/ban"},
@@ -126,3 +126,63 @@ class MilestoneTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             PokeMilestoneStore(self.path)
         self.assertEqual(self.path.read_text(encoding="utf-8"), "{")
+
+    def test_v1_migrates_rule_history_and_claim_without_changing_daily_seed(self):
+        old = dict(id="legacy", name="旧规则", target=10, tolerance=2,
+                   mute_minutes=3, llm_enabled=True, prompt="", enabled=True)
+        threshold = effective_threshold(old, "123", "456", self.day)
+        key = json.dumps(["123", "456", "legacy"], separators=(",", ":"))
+        self.path.write_text(json.dumps(dict(version=1, enabled=True, rules={"legacy": old},
+            history=[dict(id="old", status="success", mute_minutes=3, rule_id="legacy")],
+            claim_day=self.day, claims={key: dict(id="old", status="success")})))
+        store = PokeMilestoneStore(self.path)
+        new, = store.snapshot()["rules"]
+        self.assertEqual((new["id"], new["scope"], new["mute_seconds"]), ("legacy", "daily", 180))
+        self.assertEqual(effective_threshold(new, "123", "456", self.day), threshold)
+        self.assertIsNone(store.claim(new, "123", "456", self.day, threshold))
+        self.assertEqual(store.snapshot()["history"][0]["mute_seconds"], 180)
+        self.assertEqual(json.loads(self.path.read_text())["version"], 2)
+
+    def test_action_validation_and_duration_bounds(self):
+        for seconds in (1, 10, 2592000):
+            self.assertEqual(self.rule(mute_seconds=seconds)["mute_seconds"], seconds)
+        for fields in (dict(mute_seconds=-1), dict(mute_seconds=2592001),
+                       dict(mute_seconds=True), dict(mute_seconds=0),
+                       dict(mute_seconds=10, mute_minutes=1), dict(scope="weekly"),
+                       dict(mute_seconds=0, message_enabled=True, message=" "),
+                       dict(message_enabled=True, message="x"*501), dict(message_enabled=1)):
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                self.rule(**fields)
+        self.assertTrue(self.rule(mute_seconds=0, llm_enabled=True)["llm_enabled"])
+        self.assertEqual(self.rule(mute_seconds=0, message_enabled=True, message="百戳")["message"], "百戳")
+
+    def test_total_threshold_and_claim_survive_rollover_restart(self):
+        total = self.rule(scope="total", tolerance=0, mute_seconds=0, llm_enabled=True)
+        daily = self.rule(tolerance=0)
+        self.store.set_enabled(True)
+        self.assertEqual(self.store.matching_rules("123", "456", self.day, 1, 11), [])
+        self.assertEqual(self.store.matching_rules("123", "456", self.day, 10), [daily])
+        claims = self.store.claim_many([total, daily], "123", "456", self.day, 10, 10)
+        self.assertEqual(len(claims), 2)
+        for _, action_id in claims:
+            self.store.finish(action_id, "success")
+        self.store = PokeMilestoneStore(self.path)
+        next_day = "2026-11-28"
+        self.assertEqual(self.store.matching_rules("123", "456", next_day, 10, 10), [daily])
+        self.assertTrue(self.store.claim(daily, "123", "456", next_day, 10, 11))
+        self.assertIsNone(self.store.claim(total, "123", "456", next_day, 10, 10))
+        self.assertEqual(effective_threshold(total, "123", "456", self.day),
+                         effective_threshold(total, "123", "456", next_day))
+        varied = self.rule(scope="total", tolerance=4)
+        for user in range(20):
+            self.assertEqual(effective_threshold(varied, "123", str(user), self.day),
+                             effective_threshold(varied, "123", str(user), next_day))
+
+    def test_total_pending_recovery_and_history_cap(self):
+        rule = self.rule(scope="total", tolerance=0)
+        self.store.set_enabled(True)
+        for user in range(101):
+            self.assertTrue(self.store.claim(rule, "123", str(user), self.day, 1, 10))
+        self.store = PokeMilestoneStore(self.path)
+        self.assertEqual(len(self.store.snapshot()["history"]), 100)
+        self.assertIsNone(self.store.claim(rule, "123", "0", "2026-11-28", 1, 10))

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import os
 from copy import deepcopy
 import time
@@ -137,10 +138,8 @@ async def _poke_mute_target(call, group_id, user_id, self_id):
     return None
 
 
-async def _confirm_poke_mute(call, group_id, user_id, self_id, prior_until, expected_until):
-    """aiocqhttp strips status/retcode; confirm an empty acknowledgement by reading back."""
-    if type(prior_until) is not int:
-        return False
+async def _read_poke_mute_expiry(call, group_id, user_id, self_id):
+    """Read and validate the authoritative member expiry without mutation."""
     try:
         info = await asyncio.wait_for(call(
             "get_group_member_info", group_id=int(group_id), user_id=int(user_id),
@@ -148,26 +147,40 @@ async def _confirm_poke_mute(call, group_id, user_id, self_id, prior_until, expe
         ), timeout=8)
         if isinstance(info, dict) and ("status" in info or "retcode" in info or "data" in info):
             if not _onebot_ok(info):
-                return False
+                return None
             info = info.get("data")
         if (not isinstance(info, dict) or str(info.get("group_id")) != group_id
                 or str(info.get("user_id")) != user_id):
-            return False
+            return None
         until = info.get("shut_up_timestamp")
-        # Check for a changed expiry near the requested deadline, allowing
-        # for integer timestamps and the bounded dispatch/readback latency.
-        return (type(until) is int and until != prior_until
-                and expected_until - 3 <= until <= expected_until + 16)
+        return until if type(until) is int and until >= 0 else None
     except Exception:
+        return None
+
+
+async def _confirm_poke_mute(call, group_id, user_id, self_id, prior_until, expected_until):
+    """Confirm an empty acknowledgement with a fresh, changed expiry."""
+    if type(prior_until) is not int:
         return False
+    until = await _read_poke_mute_expiry(call, group_id, user_id, self_id)
+    return (until is not None and until != prior_until and until > int(time.time())
+            and expected_until - 3 <= until <= expected_until + 16)
 
 
-async def _send_poke_mute(call, group_id, user_id, self_id, minutes, prior_until):
-    expected_until = int(time.time()) + minutes * 60
+async def _send_poke_mute(call, group_id, user_id, self_id, seconds, prior_until):
+    if type(seconds) is not int or not 1 <= seconds <= 2592000:
+        return "failed", "禁言时长无效，未发送请求"
+    if type(prior_until) is not int or prior_until < 0:
+        prior_until = await _read_poke_mute_expiry(call, group_id, user_id, self_id)
+        if prior_until is None:
+            return "unknown", "无法核验原有禁言状态，未发送禁言请求"
+    expected_until = int(time.time()) + seconds
+    if prior_until >= expected_until:
+        return "success", "已存在更长或等长禁言，保留原有禁言"
     try:
         result = await asyncio.wait_for(call(
             "set_group_ban", group_id=int(group_id), user_id=int(user_id),
-            self_id=self_id, duration=minutes * 60
+            self_id=self_id, duration=seconds
         ), timeout=8)
     except Exception as exc:
         # aiocqhttp ActionFailed contains the original explicit OneBot failure.
@@ -1556,7 +1569,7 @@ class Main(Star):
             async with self._poke_lock:
                 try:
                     now = datetime.now()
-                    await asyncio.to_thread(self._poke_store.record, group_id, user_id, now=now)
+                    total_count = await asyncio.to_thread(self._poke_store.record, group_id, user_id, now=now)
                     if not self._poke_milestones or not self._poke_milestones.active:
                         return
                     daily = await asyncio.to_thread(
@@ -1567,12 +1580,18 @@ class Main(Star):
                     return
                 try:
                     replies = [reply async for reply in self._apply_poke_milestones(
-                        event, group_id, user_id, daily["stats_day"], daily["target_user_count"]
+                        event, group_id, user_id, daily["stats_day"], daily["target_user_count"], total_count
                     )]
                 except Exception as exc:
                     logger.exception(f"Poke 里程碑执行中断: {exc}")
             for reply in replies:
                 yield reply
+                claim_id = event.get_extra("airi_poke_reply_claim_id")
+                if claim_id:
+                    try:
+                        await asyncio.to_thread(self._poke_milestones.mark_llm_submitted, claim_id)
+                    except Exception as exc:
+                        logger.warning(f"Poke LLM 交接记录更新失败：{type(exc).__name__}")
             return
 
         if not self.welcome_enabled:
@@ -1588,68 +1607,108 @@ class Main(Star):
         async for result in self._send_welcome(event):
             yield result
 
-    async def _apply_poke_milestones(self, event, group_id, user_id, day, count):
-        rules = self._poke_milestones.matching_rules(group_id, user_id, day, count)
+    async def _apply_poke_milestones(self, event, group_id, user_id, day, count, total_count=None):
+        rules = self._poke_milestones.matching_rules(group_id, user_id, day, count, total_count)
         if not rules or event.get_platform_name() != "aiocqhttp" or event.is_private_chat():
             return
         from astrbot.core.platform.sources.aiocqhttp.aiocqhttp_message_event import AiocqhttpMessageEvent
 
         self_id = str(event.get_self_id())
         if (not isinstance(event, AiocqhttpMessageEvent) or str(event.message_obj.group_id) != group_id
-                or str(event.message_obj.raw_message.get("self_id")) != self_id
+                or str(event.message_obj.raw_message.get("self_id")) != self_id or user_id == self_id
                 or not all(s.isascii() and s.isdecimal() and int(s) > 0 for s in (group_id, user_id, self_id))):
             return
-        # Suppress only AstrBot's default LLM route; the explicit post-mute
-        # request below is unaffected. Other plugins remain independent.
+        # Suppress only the default LLM route. Explicit milestone replies use
+        # the current conversation, with tools disabled at request preparation.
         event.should_call_llm(True)
         call = resolve_onebot_call_action(event)
-        if not callable(call):
-            return
-        target = await _poke_mute_target(call, group_id, user_id, self_id)
-        if target is None:
-            return
-
-        # If tolerance windows coincide, claim the matching rules before one
-        # mutation. Never shorten the longest same-event mute or spam replies.
+        target = None
+        if any(rule["mute_seconds"] for rule in rules) and callable(call):
+            target = await _poke_mute_target(call, group_id, user_id, self_id)
+        # A failed role check gates mute bundles, but never pure replies.
+        eligible = [r for r in rules if not r["mute_seconds"] or target is not None]
         claims = await asyncio.to_thread(
-            self._poke_milestones.claim_many, rules, group_id, user_id, day, count
+            self._poke_milestones.claim_many, eligible, group_id, user_id, day, count, total_count
         )
         if not claims:
             return
-        minutes = max(rule["mute_minutes"] for rule, _ in claims)
-        status, detail = await _send_poke_mute(
-            call, group_id, user_id, self_id, minutes, target.get("shut_up_timestamp")
-        )
+        seconds = max(rule["mute_seconds"] for rule, _ in claims)
+        mute_status, detail = "skipped", ""
+        if seconds:
+            mute_status, detail = await _send_poke_mute(
+                call, group_id, user_id, self_id, seconds, target.get("shut_up_timestamp")
+            )
+            if mute_status != "success":
+                logger.warning(f"Poke 里程碑禁言未确认成功：{detail}")
+        permitted = [r for r, _ in claims if not r["mute_seconds"] or mute_status == "success"]
+        fixed_rule = max((r for r in permitted if r["message_enabled"]),
+                         key=lambda r: r["mute_seconds"], default=None)
+        llm_rule = max((r for r in permitted if r["llm_enabled"]),
+                       key=lambda r: r["mute_seconds"], default=None)
+
+        def scope_count(rule):
+            return ("累计", total_count) if rule["scope"] == "total" else ("每日", count)
+
+        fixed_status, llm_status, request = "skipped", "skipped", None
+        if fixed_rule:
+            scope, actual_count = scope_count(fixed_rule)
+            values = {"count": actual_count, "target": fixed_rule["target"],
+                      "rule_name": fixed_rule["name"], "scope": scope}
+            message = re.sub(r"\{(count|target|rule_name|scope)\}",
+                             lambda match: str(values[match.group(1)]), fixed_rule["message"])
+            try:
+                await asyncio.wait_for(event.send(event.plain_result(message)), timeout=15)
+                fixed_status = "sent"
+            except Exception as exc:
+                fixed_status = "unknown"
+                logger.warning(f"Poke 固定回复未确认：{type(exc).__name__}")
+        if llm_rule:
+            try:
+                manager = self.context.conversation_manager
+                origin = event.unified_msg_origin
+                cid = await manager.get_curr_conversation_id(origin)
+                if not cid:
+                    cid = await manager.new_conversation(origin, event.get_platform_id())
+                conversation = await manager.get_conversation(origin, cid)
+                if conversation is None:
+                    raise RuntimeError("当前会话不可用")
+                scope, actual_count = scope_count(llm_rule)
+                period = "累计" if scope == "累计" else "本统计日"
+                prompt = f"这位群友{period}第 {actual_count} 次戳了你，触发里程碑「{llm_rule['name']}」。"
+                if seconds and mute_status == "success":
+                    prompt += detail + "。" if detail else f"已被自动禁言 {seconds} 秒。"
+                else:
+                    prompt += "本次没有确认执行禁言。"
+                prompt += "请沿用当前人设和群聊语境，自然地回复一句。只生成群聊正文。"
+                if llm_rule["prompt"]:
+                    prompt += "\n场景提示：" + llm_rule["prompt"]
+                request = event.request_llm(prompt=prompt, conversation=conversation)
+                event.set_extra("airi_poke_reply_request", request)
+                llm_status = "prepared"
+            except Exception as exc:
+                request = None
+                llm_status = "unknown"
+                logger.warning(f"Poke 场景回复未能提交：{type(exc).__name__}")
+
+        # Persist the action outcome before handing a request to AstrBot.
+        # Never retry a reply that may have been delivered; definite mute
+        # rejection is retryable only because bundled replies were skipped.
         for rule, action_id in claims:
-            rule_detail = detail
-            if status == "success" and rule["mute_minutes"] != minutes:
-                rule_detail = f"同次命中多条规则，实际禁言 {minutes} 分钟"
-            await asyncio.to_thread(self._poke_milestones.finish, action_id, status, rule_detail)
-        if status != "success":
-            logger.warning(f"Poke 里程碑禁言未确认成功：{detail}")
-            return
-        reply_rules = [rule for rule, _ in claims if rule["llm_enabled"]]
-        if not reply_rules:
-            return
-        rule = max(reply_rules, key=lambda r: r["mute_minutes"])
-        try:
-            manager = self.context.conversation_manager
-            origin = event.unified_msg_origin
-            cid = await manager.get_curr_conversation_id(origin)
-            if not cid:
-                cid = await manager.new_conversation(origin, event.get_platform_id())
-            conversation = await manager.get_conversation(origin, cid)
-            if conversation is None:
-                return
-            prompt = (f"这位群友在本统计日第 {count} 次戳了你，已被自动禁言 {minutes} 分钟。"
-                      "请沿用当前人设和群聊语境，自然地回复一句。只生成群聊正文。")
-            if rule["prompt"]:
-                prompt += "\n场景提示：" + rule["prompt"]
-            request = event.request_llm(prompt=prompt, conversation=conversation)
-            event.set_extra("airi_poke_reply_request", request)
+            muted = bool(rule["mute_seconds"])
+            allowed = not muted or mute_status == "success"
+            fs = (fixed_status if fixed_rule == rule else "coalesced") if rule["message_enabled"] and allowed else "skipped"
+            ls = (llm_status if llm_rule == rule else "coalesced") if rule["llm_enabled"] and allowed else "skipped"
+            status = mute_status if muted else ("unknown" if "unknown" in (fs, ls) else "success")
+            rule_detail = detail if muted else ""
+            if muted and mute_status == "success" and rule["mute_seconds"] != seconds and not detail:
+                rule_detail = f"同次命中多条规则，实际禁言 {seconds} 秒"
+            await asyncio.to_thread(self._poke_milestones.finish, action_id, status, rule_detail,
+                                    mute_status=mute_status if muted else "skipped",
+                                    fixed_status=fs, llm_status=ls)
+        if request is not None:
+            claim_id = next(action_id for rule, action_id in claims if rule == llm_rule)
+            event.set_extra("airi_poke_reply_claim_id", claim_id)
             yield request
-        except Exception as exc:
-            logger.warning(f"Poke 禁言已成功，场景回复异常：{exc}")
 
     @filter.on_llm_request(priority=-10000)
     async def restrict_poke_reply_tools(self, event: AstrMessageEvent, req):
