@@ -43,3 +43,83 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}bu
 .hero-character{position:absolute;inset:4px 5px -13px 0;background-image:var(--airi-portrait);background-position:center bottom;background-repeat:no-repeat;background-size:contain;filter:drop-shadow(0 8px 12px #9c4d8333);pointer-events:none}
 :root[data-theme=dark] .hero-art{background:radial-gradient(ellipse at 52% 50%,#b57db940 0,transparent 70%)}
 @media(max-width:1180px){.hero{min-height:259px}.hero-copy{padding:23px 21px}.hero-art{min-height:250px}.hero-character{inset:6px -2px -9px 0}.hero p{font-size:12px}}
+
+
+/* Collapsible desktop sidebar and theme-aware scroll area. */
+:root{--sidebar-scroll-thumb:#c6a4bd;--sidebar-scroll-active:#ac779f}
+:root[data-theme=dark]{--sidebar-scroll-thumb:#746080;--sidebar-scroll-active:#ad83ae}
+.app{grid-template-columns:224px minmax(0,1fr);transition:grid-template-columns .22s cubic-bezier(.2,.75,.3,1)}
+.app.sidebar-collapsed{grid-template-columns:82px minmax(0,1fr)}
+.glass-sidebar{overflow:hidden;min-width:0}
+.glass-sidebar>.brand,.glass-sidebar>.workspace-chip,.glass-sidebar>.sidebar-bottom{flex-shrink:0}
+.sidebar-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:var(--sidebar-scroll-thumb) transparent;scrollbar-gutter:stable;padding:2px 3px 5px 2px}
+.sidebar-scroll:hover{scrollbar-color:var(--sidebar-scroll-active) transparent}
+.sidebar-scroll::-webkit-scrollbar{width:5px}
+.sidebar-scroll::-webkit-scrollbar-track{background:transparent}
+.sidebar-scroll::-webkit-scrollbar-thumb{background:var(--sidebar-scroll-thumb);border-radius:999px}
+.sidebar-scroll::-webkit-scrollbar-thumb:hover{background:var(--sidebar-scroll-active)}
+.sidebar-scroll .nav-item{flex-shrink:0;min-height:44px}
+.sidebar-scroll .nav-item:focus-visible{outline-offset:-3px}
+.sidebar-toggle.btn{width:36px;min-width:36px;height:36px;min-height:36px;padding:0;border-radius:11px;gap:0;color:var(--muted);background:var(--glass);border-color:var(--line);flex:none}
+.sidebar-toggle.btn:hover{color:var(--accent);background:var(--accent2)}
+.sidebar-toggle.btn svg{width:19px;height:19px}
+.sidebar-toggle .sidebar-icon-open{display:none}
+.sidebar-collapsed .sidebar-toggle .sidebar-icon-close{display:none}
+.sidebar-collapsed .sidebar-toggle .sidebar-icon-open{display:block}
+.breadcrumb-separator{height:19px;width:1px;background:var(--line);margin:0 2px;flex:none}
+.sidebar-collapsed .glass-sidebar{padding-inline:9px}
+.sidebar-collapsed .brand{padding:3px 0 20px;justify-content:center}
+.sidebar-collapsed .brand>div:not(.brand-mark),.sidebar-collapsed .workspace-chip>div:not(.workspace-avatar),.sidebar-collapsed .workspace-chip>svg,.sidebar-collapsed .nav-caption,.sidebar-collapsed .nav-item>span,.sidebar-collapsed .nav-arrow,.sidebar-collapsed .sidebar-decoration,.sidebar-collapsed .sidebar-foot>span:not(.sidebar-dot){display:none}
+.sidebar-collapsed .workspace-chip{padding:7px 0;margin:0 0 20px;justify-content:center}
+.sidebar-collapsed .sidebar-scroll{padding-inline:2px 1px}
+.sidebar-collapsed .nav-item{justify-content:center;padding:0}
+.sidebar-collapsed .nav-item>svg{width:21px;height:21px}
+.sidebar-collapsed .sidebar-foot{margin:0;justify-content:center;gap:0}
+.sidebar-collapsed .sidebar-foot>svg{display:none}
+.sidebar-collapsed .sidebar-dot{margin:0;width:8px;height:8px}
+@media(max-width:1180px){.app{grid-template-columns:195px minmax(0,1fr)}.app.sidebar-collapsed{grid-template-columns:78px minmax(0,1fr)}}
+@media(max-height:730px){.glass-sidebar{padding-block:15px 12px}.brand{padding-bottom:13px}.workspace-chip{margin-bottom:15px}.sidebar-bottom{padding-top:8px}.sidebar-decoration{display:none}.sidebar-foot{margin-top:7px}}
+@media(max-height:510px){.glass-sidebar{padding-block:10px}.brand{padding-block:0 12px}.workspace-chip,.sidebar-collapsed .workspace-chip{margin-bottom:9px}.sidebar-bottom{padding-top:5px}.sidebar-foot{margin-top:3px}}
+@media(prefers-reduced-motion:reduce){.app{transition:none}}
+
+/* Illustrated accents: three isolated, equally sized sprites in a single transparent WebP. */
+.chibi-art{background-image:var(--airi-chibis);background-repeat:no-repeat;background-size:300% 100%;pointer-events:none;filter:drop-shadow(0 5px 8px #9b4e8030)}
+.sidebar-decoration .chibi-wave{width:min(140px,100%);aspect-ratio:1;margin:0 auto 10px;background-position:left center}
+.sidebar-decoration{padding-top:10px;background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--accent2) 70%,transparent),transparent 70%),linear-gradient(150deg,#dca2db30,#bda6ed20)}
+.interaction-panel{display:grid;grid-template-columns:minmax(0,1fr) 140px;column-gap:22px;align-items:center}
+.interaction-panel>.panel-head{grid-column:1;grid-row:1;min-width:0;align-self:start;margin-bottom:12px}
+.interaction-panel>.poke-switch{grid-column:1;grid-row:2;min-width:0;align-self:end}
+.interaction-panel>.chibi-cheer{grid-column:2;grid-row:1/span 2;width:100%;aspect-ratio:1;justify-self:center;align-self:center;background-position:center}
+#request-summary{display:flex;align-items:center;justify-content:center;gap:12px;text-align:left;padding:6px 12px 6px 6px;min-height:64px}
+#request-summary::before,#requests-table>.empty::before{content:"";display:block;flex:none;background:var(--airi-chibis) right center/300% 100% no-repeat;pointer-events:none;filter:drop-shadow(0 3px 5px #9b4e8020)}
+#request-summary::before{width:58px;height:58px}
+#requests-table>.empty{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 12px 22px}
+#requests-table>.empty::before{width:116px;height:116px}
+@media(max-height:815px){.sidebar-decoration .chibi-wave{display:none}.sidebar-decoration{padding-top:15px}}
+@media(max-width:1050px){.interaction-panel{grid-template-columns:minmax(0,1fr) 112px;column-gap:14px}}
+@media(max-width:900px){.interaction-panel{display:block}.interaction-panel>.chibi-cheer{display:none}}
+
+/* Outfit variants: isolated, self-hosted fan illustrations in genuine spare space. */
+.daily-art{background-image:var(--airi-daily);background-repeat:no-repeat;background-size:200% 200%;pointer-events:none;filter:drop-shadow(0 5px 8px #9b4e8020)}
+.sidebar-decoration .daily-cozy{background-position:left top}
+#request-summary::before,#requests-table>.empty::before{background-image:var(--airi-daily);background-position:right top;background-size:200% 200%}
+.daily-notes{background-position:left bottom}
+.daily-journal{background-position:right bottom}
+.stats-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,30%);align-items:center;column-gap:24px}
+.stats-fields{max-width:680px;min-width:0}
+.stats-fields .check-grid{grid-template-columns:minmax(0,1fr)}
+.stats-art{width:min(216px,100%);aspect-ratio:1;justify-self:center}
+@media(max-width:900px){.stats-layout{display:block}.stats-art{display:none}}
+
+/* Let the illustration grow only into viewport space left after real history rows.
+   Long histories, small windows and collapsed spare areas never gain a decorative row. */
+.main{display:flex;flex-direction:column;min-height:calc(100vh - 32px)}
+.main>.topbar,.main>.page-intro{flex:none}
+#view-poke.active{display:flex;flex-direction:column;flex:1}
+#view-poke>.section-tabs{flex:none}
+[data-poke-page="history"]:not([hidden]){display:flex;flex-direction:column;flex:1}
+[data-poke-page="history"]>.panel{flex:none}
+.history-room{position:relative;flex:1 0 0;min-height:0;container-type:size}
+.history-art{display:none;position:absolute;right:clamp(20px,5cqw,80px);bottom:4px;width:min(280px,42cqw,95cqh);aspect-ratio:1;opacity:.9}
+@container (min-height:190px) and (min-width:600px){.history-art{display:block}}
+@media(max-width:1180px){.main{min-height:calc(100vh - 24px)}}
