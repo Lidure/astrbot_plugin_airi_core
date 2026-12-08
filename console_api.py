@@ -9,17 +9,20 @@ from typing import Any
 if __package__:
     from .config_sections import PATHS
     from .image_summary import normalize_rules
+    from .sticker_trigger import RANGES as STICKER_RANGES, validate_command
     from .poke_stats import extract_onebot_profile_name
     from .group_rank_renderer import extract_onebot_group_names
 else:
     from config_sections import PATHS
     from image_summary import normalize_rules
+    from sticker_trigger import RANGES as STICKER_RANGES, validate_command
     from poke_stats import extract_onebot_profile_name
     from group_rank_renderer import extract_onebot_group_names
 
 
 EDITABLE_KEYS = frozenset(PATHS) - {"welcome_images"}
 BOOL_KEYS = frozenset({
+    "sticker_trigger_enabled", "sticker_trigger_cross_users",
     "image_summary_enabled",
     "self_mention_wakeup_enabled", "at_command_suppress_llm_enabled",
     "ignore_official_qq_bots_enabled", "keyword_wakeup_enabled",
@@ -28,10 +31,12 @@ BOOL_KEYS = frozenset({
     "poke_stats_enabled", "qzone_auto_like_enabled", "qzone_dry_run",
 })
 LIST_KEYS = frozenset({
+    "sticker_trigger_groups",
     "at_command_external_rules", "keyword_wakeup_words",
     "keyword_wakeup_group_whitelist", "keyword_wakeup_user_whitelist",
 })
 INT_RANGES = {
+    **STICKER_RANGES,
     "image_summary_probability": (0, 100),
     "mute_duration_min": (1, 60),
     "mute_duration_max": (1, 43200),
@@ -154,6 +159,8 @@ def validate_settings(payload: Any) -> dict[str, Any]:
             if type(value) is not int or not low <= value <= high:
                 raise ValueError(f"{key} 必须为 {low}–{high} 之间的整数")
             clean[key] = value
+        elif key == "sticker_trigger_command":
+            clean[key] = validate_command(value)
         elif key == "image_summary_rules":
             clean[key] = normalize_rules(value)
         elif key in LIST_KEYS:
@@ -167,7 +174,7 @@ def validate_settings(payload: Any) -> dict[str, Any]:
                 item = item.strip()
                 if not item:
                     continue
-                if key in {"keyword_wakeup_group_whitelist", "keyword_wakeup_user_whitelist"} and not item.isdecimal():
+                if key in {"keyword_wakeup_group_whitelist", "keyword_wakeup_user_whitelist", "sticker_trigger_groups"} and not (item.isascii() and item.isdecimal()):
                     raise ValueError(f"{key} 只允许填写数字 QQ 号或群号")
                 folded = item.casefold()
                 if folded not in seen:

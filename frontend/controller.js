@@ -151,7 +151,7 @@
           (!expected.length ? !actual.length : actual[0] === expected[0] &&
             actual.every(item => expected.includes(item))));
       } else {
-        const canonical = ["request_approval_qq", "qzone_owner_qq"].includes(key) ? expected.trim() : expected;
+        const canonical = ["request_approval_qq", "qzone_owner_qq", "sticker_trigger_command"].includes(key) ? expected.trim() : expected;
         correct = actual === canonical;
       }
       if (!correct) throw Error("服务返回的配置与本次保存不一致，实际状态尚未确认");

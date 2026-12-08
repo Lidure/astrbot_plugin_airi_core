@@ -23,6 +23,7 @@
   };
   const state = {
     settings:{
+      sticker_trigger_enabled:false, sticker_trigger_count:5, sticker_trigger_command:"/抽表情", sticker_trigger_interval_sec:60, sticker_trigger_cooldown_sec:30, sticker_trigger_probability:100, sticker_trigger_groups:[], sticker_trigger_cross_users:true,
       image_summary_enabled:false, image_summary_probability:100, image_summary_rules:["[Airi 的图片]|1","[Airi 的表情包]|1"],
       self_mention_wakeup_enabled:true, at_command_suppress_llm_enabled:true,
       at_command_external_rules:[], ignore_official_qq_bots_enabled:true,

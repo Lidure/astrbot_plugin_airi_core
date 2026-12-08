@@ -26,6 +26,7 @@ if __package__:
     from .friend_welcome import FriendWelcomeStore, parse_friend_add_notice
     from .config_sections import PATHS, migrate as migrate_settings, option
     from .image_summary import ImageSummaryHook, DEFAULT_RULES
+    from .sticker_trigger import StickerStreaks, DEFAULTS as STICKER_DEFAULTS, dispatch_command
     from .console_api import ConsolePokeRanks, register_console_routes
     from .at_command_guard import command_reason, normalized_external_rules
     from .official_bot_filter import OfficialQQBotClassifier
@@ -62,6 +63,7 @@ else:
     from friend_welcome import FriendWelcomeStore, parse_friend_add_notice
     from config_sections import PATHS, migrate as migrate_settings, option
     from image_summary import ImageSummaryHook, DEFAULT_RULES
+    from sticker_trigger import StickerStreaks, DEFAULTS as STICKER_DEFAULTS, dispatch_command
     from console_api import ConsolePokeRanks, register_console_routes
     from at_command_guard import command_reason, normalized_external_rules
     from official_bot_filter import OfficialQQBotClassifier
@@ -400,6 +402,7 @@ class Main(Star):
         self.config = config if config is not None else {}
         migrate_settings(self.config)
         self._console_settings_lock = asyncio.Lock()
+        self._sticker_streaks = StickerStreaks()
 
         self.self_mention_wakeup_enabled = bool(
             option(self.config, "self_mention_wakeup_enabled", True)
@@ -556,6 +559,7 @@ class Main(Star):
         settings = {
             key: deepcopy(option(self.config, key, default))
             for key, default in {
+                **STICKER_DEFAULTS,
                 "image_summary_enabled": False,
                 "image_summary_probability": 100,
                 "image_summary_rules": list(DEFAULT_RULES),
@@ -1403,6 +1407,20 @@ class Main(Star):
             )
         except Exception as exc:
             logger.exception(f"Airi @唤醒失败: {exc}")
+
+    @filter.platform_adapter_type("aiocqhttp")
+    @filter.event_message_type(getattr(filter.EventMessageType, "GROUP_MESSAGE", filter.EventMessageType.ALL), priority=1000)
+    async def on_sticker_streak(self, event: AstrMessageEvent):
+        """Observe group traffic and run a single permitted registered command."""
+        if event.get_extra("_airi_sticker_trigger", False):
+            return
+        raw = getattr(event.message_obj, "raw_message", None)
+        command = self._sticker_streaks.observe(raw, self.config, event.get_platform_id())
+        if command:
+            try:
+                await dispatch_command(event, self.context, command, logger.warning)
+            except Exception as exc:
+                logger.warning(f"连续表情触发命令失败：{type(exc).__name__}: {exc}")
 
     @filter.platform_adapter_type("aiocqhttp")
     @filter.event_message_type(filter.EventMessageType.ALL)

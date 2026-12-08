@@ -8,6 +8,15 @@ from __future__ import annotations
 from typing import Any
 
 PATHS = {
+    "sticker_trigger_enabled": ("chat_settings", "sticker_trigger_enabled"),
+    "sticker_trigger_count": ("chat_settings", "sticker_trigger_count"),
+    "sticker_trigger_command": ("chat_settings", "sticker_trigger_command"),
+    "sticker_trigger_interval_sec": ("chat_settings", "sticker_trigger_interval_sec"),
+    "sticker_trigger_cooldown_sec": ("chat_settings", "sticker_trigger_cooldown_sec"),
+    "sticker_trigger_probability": ("chat_settings", "sticker_trigger_probability"),
+    "sticker_trigger_groups": ("chat_settings", "sticker_trigger_groups"),
+    "sticker_trigger_cross_users": ("chat_settings", "sticker_trigger_cross_users"),
+
     "image_summary_enabled": ("chat_settings", "image_summary_enabled"),
     "image_summary_probability": ("chat_settings", "image_summary_probability"),
     "image_summary_rules": ("chat_settings", "image_summary_rules"),
@@ -45,6 +54,15 @@ PATHS = {
     "qzone_delay_max_sec": ("qzone_settings","advanced","qzone_delay_max_sec"),
 }
 NEW_DEFAULTS = {
+    "sticker_trigger_enabled": False,
+    "sticker_trigger_count": 5,
+    "sticker_trigger_command": '/抽表情',
+    "sticker_trigger_interval_sec": 60,
+    "sticker_trigger_cooldown_sec": 30,
+    "sticker_trigger_probability": 100,
+    "sticker_trigger_groups": [],
+    "sticker_trigger_cross_users": True,
+
     "image_summary_enabled": False,
     "image_summary_probability": 100,
     "image_summary_rules": ["[Airi 的图片]|1", "[Airi 的表情包]|1"],
@@ -82,6 +100,15 @@ NEW_DEFAULTS = {
     "qzone_delay_max_sec": 30,
 }
 LEGACY_DEFAULTS = {
+    "sticker_trigger_enabled": False,
+    "sticker_trigger_count": 5,
+    "sticker_trigger_command": '/抽表情',
+    "sticker_trigger_interval_sec": 60,
+    "sticker_trigger_cooldown_sec": 30,
+    "sticker_trigger_probability": 100,
+    "sticker_trigger_groups": [],
+    "sticker_trigger_cross_users": True,
+
     "image_summary_enabled": False,
     "image_summary_probability": 100,
     "image_summary_rules": ["[Airi 的图片]|1", "[Airi 的表情包]|1"],

@@ -33,6 +33,9 @@ class AiriControlCenterViewTests(unittest.TestCase):
     def test_one_always_visible_console_covers_all_editable_settings(self):
         self.assertEqual(self.page.nav, {"overview", "chat", "moderation", "requests", "poke", "qzone"})
         self.assertEqual(self.page.keys, {
+            "sticker_trigger_enabled", "sticker_trigger_count", "sticker_trigger_command",
+            "sticker_trigger_interval_sec", "sticker_trigger_cooldown_sec", "sticker_trigger_probability",
+            "sticker_trigger_groups", "sticker_trigger_cross_users",
             "image_summary_enabled", "image_summary_probability", "image_summary_rules",
             "self_mention_wakeup_enabled", "at_command_suppress_llm_enabled",
             "at_command_external_rules", "ignore_official_qq_bots_enabled",

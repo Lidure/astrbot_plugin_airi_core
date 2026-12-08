@@ -109,6 +109,57 @@
         "items": {
           "type": "string"
         }
+      },
+      "sticker_trigger_enabled": {
+        "type": "bool",
+        "description": "连续动画表情触发命令",
+        "hint": "默认关闭。纯动画表情图片连续达到阈值后，内部触发已注册的普通成员命令，Bot 自身消息不参与。",
+        "default": false
+      },
+      "sticker_trigger_count": {
+        "type": "int",
+        "description": "连续动画表情数量",
+        "hint": "每个群独立计数；普通文字、普通图片、混合消息打断连续计数。单条消息中的多张纯动画表情可累计。范围 1–50。",
+        "default": 5
+      },
+      "sticker_trigger_command": {
+        "type": "string",
+        "description": "触发命令",
+        "hint": "例如 /抽表情 或 /抽表情 2。仅执行启用插件中已注册且允许普通成员调用的唯一命令，不发送命令文字、不唤醒 LLM。",
+        "default": "/抽表情"
+      },
+      "sticker_trigger_interval_sec": {
+        "type": "int",
+        "description": "相邻表情最长间隔（秒）",
+        "hint": "超过此间隔重新计数，范围 1–3600。",
+        "default": 60
+      },
+      "sticker_trigger_cooldown_sec": {
+        "type": "int",
+        "description": "群聊触发冷却（秒）",
+        "hint": "实际触发后冷却；冷却期不累积，范围 0–3600。",
+        "default": 30
+      },
+      "sticker_trigger_probability": {
+        "type": "int",
+        "description": "达到阈值后触发概率（%）",
+        "hint": "达到阈值时随机判断一次，不论是否命中均归零。范围 0–100。",
+        "default": 100
+      },
+      "sticker_trigger_groups": {
+        "type": "list",
+        "description": "启用群聊白名单",
+        "hint": "填入群号；留空允许所有群，仍遵守 AstrBot 会话及插件启用设置。",
+        "default": [],
+        "items": {
+          "type": "string"
+        }
+      },
+      "sticker_trigger_cross_users": {
+        "type": "bool",
+        "description": "允许不同群友累计",
+        "hint": "关闭后仅同一群友连续发送时累计；换人重新计数。",
+        "default": true
       }
     }
   },
