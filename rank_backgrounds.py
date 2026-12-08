@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 from threading import Lock
@@ -22,15 +23,21 @@ RANK_THEMES = (
     RankTheme("light-glass-soft", "light-glass", False, 62),
     RankTheme("light-glass-vivid", "light-glass", False, 20),
     *(RankTheme(f"light-{name}", f"light-{name}", False, 32)
-      for name in ("cafe", "summer", "hanfu", "rose")),
+      for name in ("cafe", "summer", "hanfu", "rose", "breakfast", "crossing",
+                   "bookshop", "florist", "rehearsal", "seaside", "retro-mug", "retro-grey",
+                   "retro-sunhat", "retro-lemonade", "retro-garden", "retro-catmaid", "retro-toyshop")),
     *(RankTheme(f"dark-{name}", f"dark-{name}", True, 15)
       for name in ("star", "lantern", "concert", "rain", "reading",
-                   "street", "tea", "moon", "cat")),
+                   "street", "tea", "moon", "cat", "convenience", "sketchbook",
+                   "bus", "balcony", "diner", "station", "retro-wine", "retro-slate",
+                   "retro-seabreeze", "retro-festival", "retro-terrace",
+                   "retro-catmaid", "retro-catplush", "retro-oldstreet", "retro-greenhouse")),
 )
 ASSET_DIR = Path(__file__).resolve().parent / "assets" / "rank_backgrounds"
 _lock = Lock()
-_pending: list[RankTheme] = []
-_last: RankTheme | None = None
+_pending: dict[bool, list[RankTheme]] = {False: [], True: []}
+_last: dict[bool, RankTheme] = {}
+_BEIJING_TZ = timezone(timedelta(hours=8))
 
 # The panels are translucent, while the text and avatars are opaque.
 LIGHT = {
@@ -49,8 +56,9 @@ DARK = {
     "badge": "#695C86", "badge_text": "#4B4051", "track": ("#84719B", 100),
     "bar_top": "#F38CBC", "bar": "#B9A8F7", "divide": "#806480",
 }
-# Missing artwork falls back to a readable light skin, without external requests.
+# Missing artwork falls back to a readable skin of the same mode.
 FALLBACK = RankTheme("fallback", "", False, 0)
+FALLBACK_DARK = RankTheme("fallback-dark", "", True, 0)
 
 
 @lru_cache(maxsize=4)
@@ -62,25 +70,46 @@ def _load_asset(path: Path) -> Image.Image | None:
         return None
 
 
-def choose_rank_background() -> tuple[RankTheme, Image.Image | None]:
-    """Shuffle a complete pool, skip unusable assets, and avoid adjacent repeats."""
-    global _last
+def _is_dark_time(now: datetime | None = None) -> bool:
+    """06:00–17:59 Beijing time is day; 18:00–05:59 is night.
+
+    An explicitly provided naive datetime represents Beijing local time.
+    The production clock is independent of the server's local timezone.
+    """
+    local = datetime.now(_BEIJING_TZ) if now is None else (
+        now.astimezone(_BEIJING_TZ) if now.utcoffset() is not None else now
+    )
+    return local.hour < 6 or local.hour >= 18
+
+
+def choose_rank_background(now: datetime | None = None) -> tuple[RankTheme, Image.Image | None]:
+    """Rotate only the current time-of-day pool, with independent shuffle bags."""
+    dark = _is_dark_time(now)
     with _lock:
         available = [theme for theme in RANK_THEMES
-                     if (ASSET_DIR / (theme.asset + ".webp")).is_file()]
-        _pending[:] = [theme for theme in _pending if theme in available]
-        if not _pending:
-            _pending.extend(available)
-            random.shuffle(_pending)
-            if len(_pending) > 1 and _pending[-1] == _last:
-                _pending[0], _pending[-1] = _pending[-1], _pending[0]
-        while _pending:
-            theme = _pending.pop()
-            source = _load_asset(ASSET_DIR / (theme.asset + ".webp"))
-            if source is not None:
-                _last = theme
-                return theme, source
-        return FALLBACK, None
+                     if theme.dark == dark and (ASSET_DIR / (theme.asset + ".webp")).is_file()]
+        pending = _pending[dark]
+        pending[:] = [theme for theme in pending if theme in available]
+        # If a previously filled bag ends with a corrupt asset, try a fresh
+        # round before giving up. Bound the attempts even if every file is bad.
+        rounds = 2 if pending else 1
+        bad_assets: set[str] = set()
+        for _ in range(rounds):
+            if not pending:
+                pending.extend(theme for theme in available if theme.asset not in bad_assets)
+                random.shuffle(pending)
+                if len(pending) > 1 and pending[-1] == _last.get(dark):
+                    pending[0], pending[-1] = pending[-1], pending[0]
+            while pending:
+                theme = pending.pop()
+                if theme.asset in bad_assets:
+                    continue
+                source = _load_asset(ASSET_DIR / (theme.asset + ".webp"))
+                if source is not None:
+                    _last[dark] = theme
+                    return theme, source
+                bad_assets.add(theme.asset)
+        return (FALLBACK_DARK if dark else FALLBACK), None
 
 
 def palette(theme: RankTheme) -> dict:
