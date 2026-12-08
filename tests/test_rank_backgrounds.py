@@ -1,4 +1,4 @@
-"""Regression tests for the 43 reusable offline leaderboard skins."""
+"""Regression tests for the 45 reusable offline leaderboard skins."""
 from datetime import datetime, timedelta, timezone
 import tempfile
 import unittest
@@ -20,9 +20,27 @@ class NoNetworkCache:
 
 class BackgroundTests(unittest.TestCase):
     def test_full_pool_has_text_free_portrait_assets(self):
-        self.assertEqual(len(bg.RANK_THEMES), 43)
-        self.assertEqual(len({t.name for t in bg.RANK_THEMES}), 43)
-        self.assertEqual(sum(t.dark for t in bg.RANK_THEMES), 24)
+        self.assertEqual(len(bg.RANK_THEMES), 45)
+        self.assertEqual(len({t.name for t in bg.RANK_THEMES}), 45)
+        self.assertEqual(sum(t.dark for t in bg.RANK_THEMES), 25)
+        self.assertEqual(sum(not t.dark for t in bg.RANK_THEMES), 20)
+        assets = {t.asset for t in bg.RANK_THEMES}
+        self.assertEqual(len(assets), 44)
+        self.assertEqual({p.stem for p in bg.ASSET_DIR.glob("*.webp")}, assets)
+        self.assertNotIn("light-seaside", assets)
+        self.assertNotIn("dark-street", assets)
+        new_themes = {
+            "light-retro-swimsuit": False,
+            "light-retro-rose-stage": False,
+            "dark-retro-gala": True,
+            "dark-retro-jk": True,
+        }
+        themes = {t.name: t for t in bg.RANK_THEMES}
+        for name, dark in new_themes.items():
+            with self.subTest(new_theme=name):
+                self.assertEqual(themes[name].dark, dark)
+                with Image.open(bg.ASSET_DIR / (name + ".webp")) as img:
+                    self.assertEqual(img.size, (1086, 1448))
         for theme in bg.RANK_THEMES:
             with self.subTest(theme=theme.name):
                 with Image.open(bg.ASSET_DIR / (theme.asset + ".webp")) as img:

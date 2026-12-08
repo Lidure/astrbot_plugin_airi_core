@@ -24,14 +24,16 @@ RANK_THEMES = (
     RankTheme("light-glass-vivid", "light-glass", False, 20),
     *(RankTheme(f"light-{name}", f"light-{name}", False, 32)
       for name in ("cafe", "summer", "hanfu", "rose", "breakfast", "crossing",
-                   "bookshop", "florist", "rehearsal", "seaside", "retro-mug", "retro-grey",
-                   "retro-sunhat", "retro-lemonade", "retro-garden", "retro-catmaid", "retro-toyshop")),
+                   "bookshop", "florist", "rehearsal", "retro-mug", "retro-grey",
+                   "retro-sunhat", "retro-lemonade", "retro-garden", "retro-catmaid", "retro-toyshop",
+                   "retro-swimsuit", "retro-rose-stage")),
     *(RankTheme(f"dark-{name}", f"dark-{name}", True, 15)
       for name in ("star", "lantern", "concert", "rain", "reading",
-                   "street", "tea", "moon", "cat", "convenience", "sketchbook",
+                   "tea", "moon", "cat", "convenience", "sketchbook",
                    "bus", "balcony", "diner", "station", "retro-wine", "retro-slate",
                    "retro-seabreeze", "retro-festival", "retro-terrace",
-                   "retro-catmaid", "retro-catplush", "retro-oldstreet", "retro-greenhouse")),
+                   "retro-catmaid", "retro-catplush", "retro-oldstreet", "retro-greenhouse",
+                   "retro-gala", "retro-jk")),
 )
 ASSET_DIR = Path(__file__).resolve().parent / "assets" / "rank_backgrounds"
 _lock = Lock()
