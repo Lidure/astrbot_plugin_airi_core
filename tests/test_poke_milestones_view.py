@@ -33,6 +33,7 @@ class AiriControlCenterViewTests(unittest.TestCase):
     def test_one_always_visible_console_covers_all_editable_settings(self):
         self.assertEqual(self.page.nav, {"overview", "chat", "moderation", "requests", "poke", "qzone"})
         self.assertEqual(self.page.keys, {
+            "image_summary_enabled", "image_summary_probability", "image_summary_rules",
             "self_mention_wakeup_enabled", "at_command_suppress_llm_enabled",
             "at_command_external_rules", "ignore_official_qq_bots_enabled",
             "keyword_wakeup_enabled", "keyword_wakeup_private_enabled",

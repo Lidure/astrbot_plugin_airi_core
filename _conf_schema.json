@@ -85,6 +85,30 @@
         "description": "启用 LLM 主动 @ 群友工具",
         "hint": "开启后，LLM 可在确实需要明确点名某位群友时调用 mention_user 工具；普通回复不会自动 @。工具只记录本轮目标并在发送前插入 At 消息段，不动态修改 system prompt。",
         "default": true
+      },
+      "image_summary_enabled": {
+        "type": "bool",
+        "description": "全局 QQ 图片/表情包外显",
+        "hint": "默认关闭。统一修改 AstrBot 经 OneBot 发出的图片、图片表情包及新建合并转发图片的外显，不修改图片本身；原生 QQ 表情不受影响。",
+        "default": false
+      },
+      "image_summary_probability": {
+        "type": "int",
+        "description": "外显替换概率（%）",
+        "hint": "0–100 的整数。未命中时保留原外显；100 表示每张符合条件的图片均替换。",
+        "default": 100
+      },
+      "image_summary_rules": {
+        "type": "list",
+        "description": "外显文案与权重（可添加多条）",
+        "hint": "每条输入 文案|权重，例如 [Airi 的图片]|70。纯文案默认权重1，所有等权重即均匀随机；权重0停用该条。权重按总和归一化，支持 0–100000；每条最多100字。",
+        "default": [
+          "[Airi 的图片]|1",
+          "[Airi 的表情包]|1"
+        ],
+        "items": {
+          "type": "string"
+        }
       }
     }
   },

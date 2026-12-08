@@ -8,16 +8,19 @@ from typing import Any
 
 if __package__:
     from .config_sections import PATHS
+    from .image_summary import normalize_rules
     from .poke_stats import extract_onebot_profile_name
     from .group_rank_renderer import extract_onebot_group_names
 else:
     from config_sections import PATHS
+    from image_summary import normalize_rules
     from poke_stats import extract_onebot_profile_name
     from group_rank_renderer import extract_onebot_group_names
 
 
 EDITABLE_KEYS = frozenset(PATHS) - {"welcome_images"}
 BOOL_KEYS = frozenset({
+    "image_summary_enabled",
     "self_mention_wakeup_enabled", "at_command_suppress_llm_enabled",
     "ignore_official_qq_bots_enabled", "keyword_wakeup_enabled",
     "keyword_wakeup_private_enabled", "mention_tool_enabled", "mute_tool_enabled",
@@ -29,6 +32,7 @@ LIST_KEYS = frozenset({
     "keyword_wakeup_group_whitelist", "keyword_wakeup_user_whitelist",
 })
 INT_RANGES = {
+    "image_summary_probability": (0, 100),
     "mute_duration_min": (1, 60),
     "mute_duration_max": (1, 43200),
     "poke_rank_max_limit": (10, 100),
@@ -150,6 +154,8 @@ def validate_settings(payload: Any) -> dict[str, Any]:
             if type(value) is not int or not low <= value <= high:
                 raise ValueError(f"{key} 必须为 {low}–{high} 之间的整数")
             clean[key] = value
+        elif key == "image_summary_rules":
+            clean[key] = normalize_rules(value)
         elif key in LIST_KEYS:
             if not isinstance(value, list) or len(value) > 100:
                 raise ValueError(f"{key} 必须是最多 100 项的列表")

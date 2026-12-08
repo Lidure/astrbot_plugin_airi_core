@@ -37,6 +37,16 @@
         </div>
         <div class="form-foot"><span class="help" id="chat-saved">配置尚未读取</span><button class="btn primary" type="submit" disabled>保存对话设置</button></div>
       </form>
+      <form class="panel settings-form" data-section="image_summary_settings">
+        <div class="panel-head"><div><h3>全局图片与表情包外显</h3><p>统一修改 AstrBot 经 OneBot 发送的所有图片的 QQ 消息摘要，不修改图像本身。</p></div></div>
+        <div class="check-grid"><label class="check"><input type="checkbox" data-key="image_summary_enabled"><span><strong>启用全局图片外显</strong><small>群聊、私聊、图片表情包和新建合并转发均适用；原生 QQ 表情保持原样。</small></span></label></div>
+        <div class="form-grid" style="margin-top:16px">
+          <div class="field"><label for="image-summary-probability">替换概率（%）</label><input id="image-summary-probability" type="number" min="0" max="100" step="1" data-key="image_summary_probability" required><small>未命中概率时保留原外显，100% 表示全部替换。</small></div>
+          <div class="field full"><label for="image-summary-rules">外显文案及权重</label><textarea id="image-summary-rules" data-key="image_summary_rules" data-list="lines" placeholder="[Airi 的图片]|70
+[Airi 的表情包]|30"></textarea><small>一行一条：文案|权重。例如 70、30 分别表示命中后 70%、30%；纯文案默认权重 1，等权即均匀随机，权重 0 停用。</small></div>
+        </div>
+        <div class="form-foot"><span class="help">保存后立即生效，无需重启。</span><button class="btn primary" type="submit" disabled>保存图片外显设置</button></div>
+      </form>
     </section>
 
     <section class="view" id="view-moderation">

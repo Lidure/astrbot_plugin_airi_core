@@ -8,6 +8,9 @@ from __future__ import annotations
 from typing import Any
 
 PATHS = {
+    "image_summary_enabled": ("chat_settings", "image_summary_enabled"),
+    "image_summary_probability": ("chat_settings", "image_summary_probability"),
+    "image_summary_rules": ("chat_settings", "image_summary_rules"),
     "self_mention_wakeup_enabled": ("chat_settings","self_mention_wakeup_enabled"),
     "at_command_suppress_llm_enabled": ("chat_settings", "at_command_suppress_llm_enabled"),
     "at_command_external_rules": ("chat_settings", "at_command_external_rules"),
@@ -42,6 +45,9 @@ PATHS = {
     "qzone_delay_max_sec": ("qzone_settings","advanced","qzone_delay_max_sec"),
 }
 NEW_DEFAULTS = {
+    "image_summary_enabled": False,
+    "image_summary_probability": 100,
+    "image_summary_rules": ["[Airi 的图片]|1", "[Airi 的表情包]|1"],
     "self_mention_wakeup_enabled": True,
     "at_command_suppress_llm_enabled": True,
     "at_command_external_rules": [],
@@ -76,6 +82,9 @@ NEW_DEFAULTS = {
     "qzone_delay_max_sec": 30,
 }
 LEGACY_DEFAULTS = {
+    "image_summary_enabled": False,
+    "image_summary_probability": 100,
+    "image_summary_rules": ["[Airi 的图片]|1", "[Airi 的表情包]|1"],
     "self_mention_wakeup_enabled": True,
     "at_command_suppress_llm_enabled": True,
     "at_command_external_rules": [],

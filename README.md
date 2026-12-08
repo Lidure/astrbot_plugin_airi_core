@@ -10,7 +10,7 @@
 
 <p>
   <a href="https://github.com/Lidure/astrbot_plugin_airi_core/actions/workflows/tests.yml"><img src="https://github.com/Lidure/astrbot_plugin_airi_core/actions/workflows/tests.yml/badge.svg" alt="Tests" /></a>
-  <img src="https://img.shields.io/badge/version-v1.6.7-f08aab?style=flat" alt="Version v1.6.7" />
+  <img src="https://img.shields.io/badge/version-v1.6.8-f08aab?style=flat" alt="Version v1.6.8" />
   <img src="https://img.shields.io/badge/Python-3.10%20%7C%203.12-5575ad?style=flat" alt="Python 3.10 / 3.12 CI" />
   <img src="https://img.shields.io/badge/AstrBot-Plugin-805ad5?style=flat" alt="AstrBot Plugin" />
   <img src="https://img.shields.io/badge/OneBot-v11-49a6a6?style=flat" alt="OneBot v11" />
@@ -389,6 +389,7 @@ sudo apt install -y fonts-noto-cjk
 
 | 版本 | 重点改进 |
 | :--- | :--- |
+| **v1.6.8** | 全局 OneBot 图片/表情包外显，自定义多条文案、均匀或加权随机、总替换概率；控制中心在线保存 |
 | **v1.6.7** | 从画廊同步复古赛璐璐泳装、华丽舞台装、晚礼服、JK 制服四张插画；移除两张姿势异常背景，修正海边夜景手臂；45 款昼夜主题（20 亮、25 暗） |
 | **v1.6.6** | Poke 榜单保留原 15 款主题，新增 28 款原创插画（手绘平涂风 8 款、清爽动画风 4 款、复古赛璐璐风 16 款，含夏日、全身构图及猫咪玩偶主题）；北京时间昼夜自动分池，独立随机轮换，同色缺图回退 |
 | **v1.6.5** | 个人与群聊 Poke 榜单新增 15 款亮暗随机玻璃风主题（保留 9 款标题插画），真实数据与头像动态绘制；支持不同榜单高度和素材缺失回退 |
@@ -435,3 +436,13 @@ sudo apt install -y fonts-noto-cjk
 [回到顶部](#airi-core-)
 
 </div>
+
+
+### 全局图片与表情包外显
+
+在 Airi 控制中心 → 对话与互动 → 全局图片与表情包外显，或 AstrBot 插件配置中的「AI 对话与互动」中启用。默认为关闭。填写多条 `文案|权重`（纯文案默认权重 1，权重 0 停用该条），例如：
+
+- `[Airi 的图片]|70`
+- `[Airi 的表情包]|30`
+
+每张图片独立按总替换概率决定是否替换，命中后按权重占比抽取文案。未命中保留原外显。适用于经 AstrBot aiocqhttp OneBot 发送的普通图片、图片表情包及新建合并转发中的图片；原生 QQ 表情及官方商城表情标识不修改。外显是否在 QQ 客户端显示取决于 OneBot 实现与客户端支持。非 OneBot 平台和绕过 AstrBot 的独立进程不受影响。

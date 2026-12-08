@@ -138,7 +138,9 @@
     for (const [key, expected] of Object.entries(updates)) {
       const actual = result.settings[key];
       let correct;
-      if (Array.isArray(expected)) {
+      if (key === "image_summary_rules") {
+        correct = Array.isArray(actual) && JSON.stringify(actual) === JSON.stringify(expected);
+      } else if (Array.isArray(expected)) {
         // Server deduplicates case-insensitively; validate exact canonical
         // ASCII lists. For Unicode casefold differences, ensure a non-empty
         // list retains its first item and never introduces unsolicited items.
@@ -307,18 +309,18 @@
     button.addEventListener("click", () => navigate(button.dataset.viewJump));
   });
 
-  function parseList(value) {
-    return value.split(/[\n,，;；]+/).map(x => x.trim()).filter(Boolean);
+  function parseList(value, linesOnly = false) {
+    return value.split(linesOnly ? /[\r\n]+/ : /[\n,，;；]+/).map(x => x.trim()).filter(Boolean);
   }
   function controlValue(control) {
     if (control.type === "checkbox") return control.checked;
-    if (control.dataset.list !== undefined) return parseList(control.value);
+    if (control.dataset.list !== undefined) return parseList(control.value, control.dataset.list === "lines");
     if (control.type === "number") return control.value === "" ? "" : Number(control.value);
     return control.value;
   }
   function settingsValue(control, raw) {
     if (control.type === "checkbox") return raw === true;
-    if (control.dataset.list !== undefined) return parseList(Array.isArray(raw) ? raw.join("\n") : typeof raw === "string" ? raw : "");
+    if (control.dataset.list !== undefined) return parseList(Array.isArray(raw) ? raw.join("\n") : typeof raw === "string" ? raw : "", control.dataset.list === "lines");
     if (control.type === "number") return raw === "" || raw == null ? "" : Number(raw);
     return String(raw ?? "");
   }

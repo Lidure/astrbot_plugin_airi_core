@@ -23,6 +23,7 @@
   };
   const state = {
     settings:{
+      image_summary_enabled:false, image_summary_probability:100, image_summary_rules:["[Airi 的图片]|1","[Airi 的表情包]|1"],
       self_mention_wakeup_enabled:true, at_command_suppress_llm_enabled:true,
       at_command_external_rules:[], ignore_official_qq_bots_enabled:true,
       keyword_wakeup_enabled:false, keyword_wakeup_private_enabled:false,

@@ -25,6 +25,7 @@ if __package__:
     from .friend_requests import resolve_onebot_call_action
     from .friend_welcome import FriendWelcomeStore, parse_friend_add_notice
     from .config_sections import PATHS, migrate as migrate_settings, option
+    from .image_summary import ImageSummaryHook, DEFAULT_RULES
     from .console_api import ConsolePokeRanks, register_console_routes
     from .at_command_guard import command_reason, normalized_external_rules
     from .official_bot_filter import OfficialQQBotClassifier
@@ -60,6 +61,7 @@ else:
     from friend_requests import resolve_onebot_call_action
     from friend_welcome import FriendWelcomeStore, parse_friend_add_notice
     from config_sections import PATHS, migrate as migrate_settings, option
+    from image_summary import ImageSummaryHook, DEFAULT_RULES
     from console_api import ConsolePokeRanks, register_console_routes
     from at_command_guard import command_reason, normalized_external_rules
     from official_bot_filter import OfficialQQBotClassifier
@@ -503,6 +505,11 @@ class Main(Star):
             self.context.add_llm_tools(MuteTool(plugin=self))
 
     async def initialize(self):
+        try:
+            from aiocqhttp import CQHttp
+            self._image_summary_hook = ImageSummaryHook(CQHttp, lambda: self.config, logger.warning)
+        except ImportError:
+            logger.warning("当前环境没有 OneBot aiocqhttp，图片外显不生效。")
         if callable(getattr(self.context, "register_web_api", None)):
             try:
                 self._poke_milestones = await asyncio.to_thread(
@@ -549,6 +556,9 @@ class Main(Star):
         settings = {
             key: deepcopy(option(self.config, key, default))
             for key, default in {
+                "image_summary_enabled": False,
+                "image_summary_probability": 100,
+                "image_summary_rules": list(DEFAULT_RULES),
                 "self_mention_wakeup_enabled": True,
                 "at_command_suppress_llm_enabled": True,
                 "at_command_external_rules": [],
@@ -761,6 +771,9 @@ class Main(Star):
                 await self._set_console_tool("group_mute", self.mute_tool_enabled, MuteTool)
 
     async def terminate(self):
+        hook = getattr(self, "_image_summary_hook", None)
+        if hook is not None:
+            hook.close()
         await self._qzone_liker.close()
 
     def _get_plugin_data_dir(self) -> Path:
