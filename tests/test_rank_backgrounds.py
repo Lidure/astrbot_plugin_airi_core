@@ -1,4 +1,5 @@
-"""Regression tests for the 15 reusable offline leaderboard skins."""
+"""Regression tests for the 43 reusable offline leaderboard skins."""
+from datetime import datetime, timedelta, timezone
 import tempfile
 import unittest
 from pathlib import Path
@@ -19,9 +20,9 @@ class NoNetworkCache:
 
 class BackgroundTests(unittest.TestCase):
     def test_full_pool_has_text_free_portrait_assets(self):
-        self.assertEqual(len(bg.RANK_THEMES), 15)
-        self.assertEqual(len({t.name for t in bg.RANK_THEMES}), 15)
-        self.assertEqual(sum(t.dark for t in bg.RANK_THEMES), 9)
+        self.assertEqual(len(bg.RANK_THEMES), 43)
+        self.assertEqual(len({t.name for t in bg.RANK_THEMES}), 43)
+        self.assertEqual(sum(t.dark for t in bg.RANK_THEMES), 24)
         for theme in bg.RANK_THEMES:
             with self.subTest(theme=theme.name):
                 with Image.open(bg.ASSET_DIR / (theme.asset + ".webp")) as img:
@@ -29,26 +30,74 @@ class BackgroundTests(unittest.TestCase):
                     self.assertEqual(img.mode, "RGB")
                     self.assertGreater(img.height, img.width)
 
-    def test_shuffle_rounds_and_boundary(self):
-        with patch.object(bg, "_pending", []), patch.object(bg, "_last", None):
-            selected = [bg.choose_rank_background()[0].name for _ in range(30)]
-        expected = {t.name for t in bg.RANK_THEMES}
-        self.assertEqual(set(selected[:15]), expected)
-        self.assertEqual(set(selected[15:]), expected)
-        self.assertTrue(all(a != b for a, b in zip(selected, selected[1:])))
+    def test_time_boundaries_in_beijing(self):
+        times = ((5, 59, True), (6, 0, False), (17, 59, False), (18, 0, True),
+                 (0, 0, True), (23, 59, True))
+        china = timezone(timedelta(hours=8))
+        for hour, minute, dark in times:
+            with self.subTest(hour=hour, minute=minute):
+                local = datetime(2026, 12, 8, hour, minute, tzinfo=china)
+                self.assertEqual(bg._is_dark_time(local), dark)
+                self.assertEqual(bg._is_dark_time(local.astimezone(timezone.utc)), dark)
+                self.assertEqual(bg._is_dark_time(local.astimezone(timezone(timedelta(hours=-5)))), dark)
+                self.assertEqual(bg.choose_rank_background(local)[0].dark, dark)
 
-    def test_all_missing_or_corrupt_returns_readable_fallback(self):
+    def test_shuffle_rounds_and_boundary(self):
+        with patch.object(bg, "_pending", {False: [], True: []}), patch.object(bg, "_last", {}):
+            # Alternate periods to verify that they do not overwrite each other's shuffle bag.
+            selected = {False: [], True: []}
+            moments = {False: datetime(2026, 12, 8, 12), True: datetime(2026, 12, 8, 21)}
+            expected = {dark: {theme.name for theme in bg.RANK_THEMES if theme.dark == dark}
+                        for dark in moments}
+            for _ in range(2 * max(map(len, expected.values()))):
+                for dark, moment in moments.items():
+                    if len(selected[dark]) < 2 * len(expected[dark]):
+                        theme, source = bg.choose_rank_background(moment)
+                        self.assertEqual(theme.dark, dark)
+                        self.assertIsNotNone(source)
+                        selected[dark].append(theme.name)
+            for dark, names in selected.items():
+                with self.subTest(dark=dark):
+                    count = len(expected[dark])
+                    self.assertEqual(set(names[:count]), expected[dark])
+                    self.assertEqual(set(names[count:]), expected[dark])
+                    self.assertTrue(all(a != b for a, b in zip(names, names[1:])))
+
+    def test_all_missing_or_corrupt_returns_readable_same_mode_fallback(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
             (d / "bad.webp").write_bytes(b"bad")
-            with patch.object(bg, "ASSET_DIR", d), patch.object(bg, "_pending", []), \
-                 patch.object(bg, "_last", None), \
-                 patch.object(bg, "RANK_THEMES", (bg.RankTheme("missing","missing",True),
-                                                  bg.RankTheme("bad","bad",True))):
-                theme, source = bg.choose_rank_background()
-                self.assertEqual(theme, bg.FALLBACK)
-                self.assertIsNone(source)
-                self.assertEqual(bg.create_rank_canvas(960, 532, theme, source).size, (960, 532))
+            with patch.object(bg, "ASSET_DIR", d), \
+                 patch.object(bg, "_pending", {False: [], True: []}), \
+                 patch.object(bg, "_last", {}), \
+                 patch.object(bg, "RANK_THEMES", (
+                     bg.RankTheme("missing-light", "missing", False),
+                     bg.RankTheme("bad-light", "bad", False),
+                     bg.RankTheme("missing-dark", "missing", True),
+                     bg.RankTheme("bad-dark", "bad", True),
+                 )):
+                for hour, fallback in ((12, bg.FALLBACK), (21, bg.FALLBACK_DARK)):
+                    with self.subTest(hour=hour):
+                        theme, source = bg.choose_rank_background(datetime(2026, 12, 8, hour))
+                        self.assertEqual(theme, fallback)
+                        self.assertIsNone(source)
+                        canvas = bg.create_rank_canvas(960, 532, theme, source)
+                        self.assertEqual(canvas.size, (960, 532))
+
+    def test_partial_corruption_does_not_force_a_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "bad.webp").write_bytes(b"bad")
+            Image.new("RGB", (12, 16), "navy").save(d / "good.webp")
+            bad = bg.RankTheme("bad", "bad", True)
+            good = bg.RankTheme("good", "good", True)
+            with patch.object(bg, "ASSET_DIR", d), \
+                 patch.object(bg, "_pending", {False: [], True: [bad]}), \
+                 patch.object(bg, "_last", {True: good}), \
+                 patch.object(bg, "RANK_THEMES", (bad, good)):
+                theme, source = bg.choose_rank_background(datetime(2026, 12, 8, 21))
+                self.assertEqual(theme, good)
+                self.assertIsNotNone(source)
 
     def test_portrait_adapts_to_short_and_long_lists_without_stretch(self):
         theme = bg.RANK_THEMES[-1]
@@ -63,7 +112,7 @@ class BackgroundTests(unittest.TestCase):
     def test_both_rank_renderers_with_empty_and_sample_data(self):
         entries = [("123", 10), ("456", 5)]
         with tempfile.TemporaryDirectory() as tmp:
-            for theme in (bg.RANK_THEMES[0], bg.RANK_THEMES[-1], bg.FALLBACK):
+            for theme in (bg.RANK_THEMES[0], bg.RANK_THEMES[-1], bg.FALLBACK, bg.FALLBACK_DARK):
                 art = bg._load_asset(bg.ASSET_DIR / (theme.asset + ".webp")) if theme.asset else None
                 for renderer, module in ((render_poke_rank_image,poke_stats),
                                          (group_rank_renderer.render_group_rank_image,group_rank_renderer)):
