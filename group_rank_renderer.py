@@ -95,7 +95,7 @@ def render_group_rank_image(
     title: str,
     subtitle: str,
     summary: dict[str, Any],
-    rank_limit: int = 10,
+    rank_limit: int = 15,
     avatar_cache: QqAvatarCache | None = None,
 ) -> Path:
     """Render a group leaderboard with cached circular QQ group portraits."""
