@@ -3,11 +3,9 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import random
 from functools import lru_cache
 from datetime import datetime, timedelta
 from pathlib import Path
-from threading import Lock
 from typing import Any
 
 from PIL import Image, ImageDraw, ImageFont
@@ -22,15 +20,6 @@ else:
 
 STATS_CUTOFF_HOUR = 4
 RANK_HEADER_HEIGHT = 180
-RANK_HEADER_ART_WIDTH = 510
-RANK_HEADER_ART_PATHS = tuple(
-    Path(__file__).resolve().parent / "assets" / f"airi-rank-{name}.png"
-    for name in ("header", "sailor", "cat", "stage", "notes",
-                 "summer", "flower", "rose", "braid")
-)
-_rank_header_lock = Lock()
-_rank_header_pending: list[Path] = []
-_rank_header_last: Path | None = None
 
 
 def stats_day_key(now: datetime | None = None, cutoff_hour: int = STATS_CUTOFF_HOUR) -> str:
@@ -473,42 +462,6 @@ def format_rank_updated_label(updated_at: Any, *, now: datetime | None = None) -
     return f"更新 {moment:%m-%d %H:%M}"
 
 
-@lru_cache(maxsize=24)
-def _load_rank_header_art(path: Path, max_width: int, max_height: int) -> Image.Image | None:
-    """Cache each resized local asset independently of the random selection."""
-    try:
-        with Image.open(path) as source:
-            art = source.convert("RGBA")
-        art.thumbnail((max_width, max_height), Image.Resampling.LANCZOS)
-        return art
-    except (OSError, ValueError):
-        return None
-
-
-def _choose_rank_header_art(max_width: int, max_height: int) -> Image.Image | None:
-    """Shuffle all available variants, avoiding adjacent repeats across shuffle rounds."""
-    global _rank_header_last
-    with _rank_header_lock:
-        available = {}
-        for path in RANK_HEADER_ART_PATHS:
-            art = _load_rank_header_art(path, max_width, max_height)
-            if art is not None:
-                available[path] = art
-        _rank_header_pending[:] = [p for p in _rank_header_pending if p in available]
-        if not available:
-            return None
-        if not _rank_header_pending:
-            _rank_header_pending.extend(available)
-            random.shuffle(_rank_header_pending)
-            if len(_rank_header_pending) > 1 and _rank_header_pending[-1] == _rank_header_last:
-                _rank_header_pending[0], _rank_header_pending[-1] = (
-                    _rank_header_pending[-1], _rank_header_pending[0]
-                )
-        path = _rank_header_pending.pop()
-        _rank_header_last = path
-        return available[path]
-
-
 def _draw_fitted_header_text(
     draw: ImageDraw.ImageDraw, text: str, x: int, y: int,
     max_width: int, size: int, min_size: int, color: str, *, bold: bool = False,
@@ -533,7 +486,7 @@ def draw_rank_header(
     image: Image.Image, box: tuple[int, int, int, int], *,
     title: str, subtitle: str, updated_at: Any, colors: dict | None = None,
 ) -> None:
-    """Shared illustrated header for personal and group Poke leaderboards."""
+    """Shared text-only header for personal and group Poke leaderboards."""
     left, top, right, bottom = box
     if colors is None:
         _rounded_gradient(image, box, "#FFE8F1", "#E5DFFF", 30)
@@ -543,12 +496,6 @@ def draw_rank_header(
         title_color, subtitle_color = colors["title"], colors["muted"]
     x = left + 34
     text_right = right - 34
-    art = _choose_rank_header_art(RANK_HEADER_ART_WIDTH, bottom - top - 8)
-    if art is not None:
-        art_x = right - 20 - art.width
-        # The lower edge sits inside the rounded card, leaving a separate title column.
-        image.paste(art, (art_x, bottom - art.height - 3), art)
-        text_right = art_x - 18
     draw = ImageDraw.Draw(image)
     max_width = text_right - x
     _draw_fitted_header_text(draw, title, x, top + 31, max_width, 42, 27, title_color, bold=True)
