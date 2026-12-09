@@ -537,7 +537,7 @@ def render_poke_rank_image(
     title: str,
     subtitle: str,
     summary: dict[str, Any],
-    rank_limit: int = 10,
+    rank_limit: int = 15,
     avatar_paths: dict[str, str | None] | None = None,
 ) -> Path:
     output = Path(output_path)
