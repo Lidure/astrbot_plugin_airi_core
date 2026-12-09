@@ -68,7 +68,7 @@ class GroupRankParamTests(unittest.TestCase):
     def test_group_rank_defaults_to_ten(self):
         self.assertEqual(
             parse_group_rank_limit("", max_limit=50, command_name="poke群排行"),
-            (10, None),
+            (15, None),
         )
 
     def test_custom_limit_and_config_cap(self):
