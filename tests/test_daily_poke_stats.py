@@ -110,7 +110,7 @@ class MainDailyRankingWiringTests(unittest.TestCase):
     def test_four_rank_commands_are_registered(self):
         source = (Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8")
         for command in ("poke排行", "poke总排行", "poke历史排行", "poke历史总排行"):
-            self.assertIn(f'@filter.command("{command}")', source)
+            self.assertIn(f'@filter.command("{command}",', source)
 
     def test_daily_commands_use_daily_summaries_and_history_keeps_cumulative_summaries(self):
         source = (Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8")

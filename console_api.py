@@ -68,8 +68,10 @@ class ConsolePokeRanks:
         result = {}
         for key, kind, summary in (
             ("daily_users", "user", store.daily_global_summary()),
+            ("weekly_users", "user", store.weekly_global_summary()),
             ("history_users", "user", store.global_summary()),
             ("daily_groups", "group", store.daily_group_leaderboard()),
+            ("weekly_groups", "group", store.weekly_group_leaderboard()),
             ("history_groups", "group", store.historical_group_leaderboard()),
         ):
             result[key] = [
@@ -98,8 +100,8 @@ class ConsolePokeRanks:
                     and self._cache.get((kind, row["id"]), ("", 0))[1] <= now
                 ))
 
-            users = missing(("daily_users", "history_users"), "user")
-            groups = missing(("daily_groups", "history_groups"), "group")
+            users = missing(("daily_users", "weekly_users", "history_users"), "user")
+            groups = missing(("daily_groups", "weekly_groups", "history_groups"), "group")
             semaphore = asyncio.Semaphore(5)
 
             async def query(action, **params):

@@ -40,6 +40,12 @@ def stats_day_key(now: datetime | None = None, cutoff_hour: int = STATS_CUTOFF_H
     return shifted.date().isoformat()
 
 
+def stats_week_key(now: datetime | None = None) -> str:
+    """Monday 04:00 local time through the following Monday 04:00."""
+    day = datetime.fromisoformat(stats_day_key(now)).date()
+    return (day - timedelta(days=day.weekday())).isoformat()
+
+
 def parse_bot_poke_notice(raw_message: Any) -> tuple[str, str] | None:
     if not isinstance(raw_message, dict):
         return None
@@ -97,7 +103,8 @@ class PokeStatsStore:
     @staticmethod
     def _empty_data() -> dict[str, Any]:
         return {
-            "version": 2,
+            "version": 3,
+            "weekly": {"key": None, "groups": {}, "partial": True},
             "groups": {},
             "daily": {"key": None, "groups": {}},
             "meta": {"updated_at": None},
@@ -129,8 +136,21 @@ class PokeStatsStore:
         if daily_key is not None:
             daily_key = str(daily_key)
 
+        weekly = loaded.get("weekly")
+        if not isinstance(weekly, dict) or not isinstance(weekly.get("groups"), dict):
+            # v2 only retains the latest daily bucket; never infer missing days
+            # from the lifetime total. Copy to avoid double incrementing.
+            weekly = {"key": None, "groups": {}, "partial": True}
+            if daily_key:
+                try:
+                    day = datetime.fromisoformat(daily_key).date()
+                    weekly["key"] = (day - timedelta(days=day.weekday())).isoformat()
+                    weekly["groups"] = json.loads(json.dumps(daily_groups))
+                except ValueError:
+                    pass
         return {
-            "version": 2,
+            "version": 3,
+            "weekly": weekly,
             "groups": groups,
             "daily": {"key": daily_key, "groups": daily_groups},
             "meta": {"updated_at": meta.get("updated_at")},
@@ -176,7 +196,14 @@ class PokeStatsStore:
         daily_groups = self._daily_groups_for_write(stats_day_key(moment))
         self._increment(daily_groups, group_id, user_id)
         self.data.setdefault("meta", {})["updated_at"] = moment.strftime("%Y-%m-%d %H:%M:%S")
-        self.data["version"] = 2
+        week_key = stats_week_key(moment)
+        weekly = self.data["weekly"]
+        if weekly.get("key") != week_key:
+            first = weekly.get("key") is None
+            weekly = {"key": week_key, "groups": {}, "partial": first}
+            self.data["weekly"] = weekly
+        self._increment(weekly["groups"], group_id, user_id)
+        self.data["version"] = 3
         self._save()
         return historical_count
 
@@ -292,6 +319,26 @@ class PokeStatsStore:
             "updated_at": updated_at,
             "stats_day": stats_day,
         }
+
+    def _weekly_summary(self, summarize, *args, now=None):
+        key = stats_week_key(now)
+        weekly = self.data.get("weekly", {})
+        current = weekly.get("key") == key
+        groups = weekly.get("groups", {}) if current else {}
+        result = summarize(groups, *args,
+                           updated_at=self.data.get("meta", {}).get("updated_at") if groups else None)
+        result.update(stats_week=key, is_weekly=True,
+                      week_partial=bool(weekly.get("partial", True)) if current else weekly.get("key") is None)
+        return result
+
+    def weekly_group_summary(self, group_id, target_user_id=None, *, now=None):
+        return self._weekly_summary(self._group_summary, group_id, target_user_id, now=now)
+
+    def weekly_global_summary(self, target_user_id=None, *, now=None):
+        return self._weekly_summary(self._global_summary, target_user_id, now=now)
+
+    def weekly_group_leaderboard(self, *, now=None):
+        return self._weekly_summary(self._group_leaderboard_summary, now=now)
 
     def historical_group_leaderboard(self) -> dict[str, Any]:
         """Across-group cumulative ranking, including all legacy historical counts."""
@@ -516,7 +563,7 @@ def build_rank_footer_stats(summary: dict[str, Any], rank_limit: int) -> list[tu
     unique = int(summary.get("unique_users", 0))
     daily = bool(summary.get("is_daily", False))
     global_scope = bool(summary.get("is_global_scope", False))
-    total_label = "今日被戳" if daily else "历史被戳"
+    total_label = "本周被戳" if summary.get("is_weekly") else ("今日被戳" if daily else "历史被戳")
 
     if not global_scope:
         rank = summary.get("group_total_rank")

@@ -23,7 +23,7 @@
   const milestoneForm = $("milestone-editor");
   const confirmDialog = $("confirm-dialog");
   const baselines = new Map();
-  const rankKeys = ["daily_users", "history_users", "daily_groups", "history_groups"];
+  const rankKeys = ["daily_users", "weekly_users", "history_users", "daily_groups", "weekly_groups", "history_groups"];
   let state = null, milestoneState = null, ready = false, busy = false;
   let stateFresh = false, milestonesFresh = false, activeView = "overview";
   let stateReadError = "", milestoneReadError = "", rankLoad = null;
@@ -496,8 +496,8 @@
   function renderPokeRanks() {
     if (!state) return;
     const ranks = state.poke_ranks || {};
-    for (const [key, id] of [["daily_users", "poke-daily-users"], ["history_users", "poke-history-users"],
-      ["daily_groups", "poke-daily-groups"], ["history_groups", "poke-history-groups"]]) {
+    for (const [key, id] of [["daily_users", "poke-daily-users"], ["weekly_users", "poke-weekly-users"], ["history_users", "poke-history-users"],
+      ["daily_groups", "poke-daily-groups"], ["weekly_groups", "poke-weekly-groups"], ["history_groups", "poke-history-groups"]]) {
       const user = key.endsWith("_users");
       const rows = (ranks[key] || []).map((r, i) =>
         [i + 1, r.name || "—", r.id || r.label || "—", r.count + " 次"]);

@@ -925,9 +925,13 @@ class Main(Star):
         daily: bool,
         global_scope: bool,
         rank_limit: int,
+        weekly: bool = False,
     ) -> dict[str, Any]:
         async with self._poke_lock:
-            if global_scope:
+            if weekly:
+                summary = (self._poke_store.weekly_global_summary(target_qq) if global_scope
+                           else self._poke_store.weekly_group_summary(str(group_id), target_qq))
+            elif global_scope:
                 summary = (
                     self._poke_store.daily_global_summary(target_qq)
                     if daily
@@ -988,7 +992,7 @@ class Main(Star):
         async for result in self._send_welcome(event):
             yield result
 
-    @filter.command("poke排行")
+    @filter.command("poke排行", alias={"poke榜", "poke日榜", "poke日排行", "poke今日排行", "poke今日榜"})
     async def poke_rank(self, event: AstrMessageEvent, arg1: str = "", arg2: str = ""):
         """查看当前统计日的当前群 Poke 排行，统计日每天 04:00 切换。"""
         if not self.poke_stats_enabled:
@@ -1023,7 +1027,7 @@ class Main(Star):
         )
         yield result
 
-    @filter.command("poke总排行")
+    @filter.command("poke总排行", alias={"poke总榜", "poke日总榜", "poke今日总排行"})
     async def poke_total_rank(self, event: AstrMessageEvent, arg1: str = "", arg2: str = ""):
         """查看当前统计日所有群合计 Poke 排行，统计日每天 04:00 切换。"""
         if not self.poke_stats_enabled:
@@ -1053,7 +1057,79 @@ class Main(Star):
         )
         yield result
 
-    @filter.command("poke历史排行")
+    @staticmethod
+    def _weekly_rank_subtitle(summary, scope):
+        suffix = " · 首周数据不完整" if summary.get("week_partial") else ""
+        return f"{scope} · {summary['stats_week']} 起 · 周一 04:00 切周{suffix}"
+
+    @filter.command("poke周排行", alias={"poke周榜", "poke本周排行", "poke本周榜", "poke排行周"})
+    async def poke_week_rank(self, event: AstrMessageEvent, arg1: str = "", arg2: str = ""):
+        """查看本周的当前群 Poke 排行，每周一 04:00 切换。"""
+        if not self.poke_stats_enabled:
+            yield event.plain_result("Poke 统计功能当前未启用。")
+            return
+
+        group_id = getattr(event.message_obj, "group_id", None)
+        if not group_id:
+            yield event.plain_result("/poke周排行 只能在群聊中使用哦～")
+            return
+
+        rank_limit, target_qq, error = self._parse_rank_args(arg1, arg2, "poke周排行")
+        if error:
+            yield event.plain_result(error)
+            return
+
+        summary = await self._prepare_rank_summary(
+            event,
+            group_id=str(group_id),
+            target_qq=target_qq,
+            daily=False,
+            weekly=True,
+            global_scope=False,
+            rank_limit=rank_limit,
+        )
+        result = await self._render_rank_result(
+            event,
+            title="本周Poke榜",
+            subtitle=self._weekly_rank_subtitle(summary, "当前群"),
+            summary=summary,
+            scope=f"weekly_group_{group_id}",
+            rank_limit=rank_limit,
+        )
+        yield result
+
+    @filter.command("poke周总排行", alias={"poke周总榜", "poke本周总排行", "poke总周排行"})
+    async def poke_week_total_rank(self, event: AstrMessageEvent, arg1: str = "", arg2: str = ""):
+        """查看本周所有群合计 Poke 排行，每周一 04:00 切换。"""
+        if not self.poke_stats_enabled:
+            yield event.plain_result("Poke 统计功能当前未启用。")
+            return
+
+        rank_limit, target_qq, error = self._parse_rank_args(arg1, arg2, "poke周总排行")
+        if error:
+            yield event.plain_result(error)
+            return
+
+        summary = await self._prepare_rank_summary(
+            event,
+            group_id=None,
+            target_qq=target_qq,
+            daily=False,
+            weekly=True,
+            global_scope=True,
+            rank_limit=rank_limit,
+        )
+        result = await self._render_rank_result(
+            event,
+            title="本周Poke总榜",
+            subtitle=self._weekly_rank_subtitle(summary, "所有群合计"),
+            summary=summary,
+            scope="weekly_global",
+            rank_limit=rank_limit,
+        )
+        yield result
+
+    @filter.command("poke历史排行", alias={"poke历史榜", "poke累计排行", "poke累计榜"})
     async def poke_history_rank(self, event: AstrMessageEvent, arg1: str = "", arg2: str = ""):
         """查看当前群历史累计 Poke 排行。"""
         if not self.poke_stats_enabled:
@@ -1088,7 +1164,7 @@ class Main(Star):
         )
         yield result
 
-    @filter.command("poke历史总排行")
+    @filter.command("poke历史总排行", alias={"poke历史总榜", "poke累计总排行", "poke总历史排行"})
     async def poke_history_total_rank(self, event: AstrMessageEvent, arg1: str = "", arg2: str = ""):
         """查看所有群历史累计 Poke 总排行。"""
         if not self.poke_stats_enabled:
@@ -1119,12 +1195,13 @@ class Main(Star):
         yield result
 
     async def _render_group_leaderboard_result(
-        self, event: AstrMessageEvent, *, daily: bool, rank_limit: int
+        self, event: AstrMessageEvent, *, daily: bool, rank_limit: int, weekly: bool = False
     ):
         # The existing store already tracks each group's own total.
         async with self._poke_lock:
             summary = (
-                self._poke_store.daily_group_leaderboard()
+                self._poke_store.weekly_group_leaderboard()
+                if weekly else self._poke_store.daily_group_leaderboard()
                 if daily
                 else self._poke_store.historical_group_leaderboard()
             )
@@ -1135,14 +1212,14 @@ class Main(Star):
         )
         summary["is_daily"] = daily
         output_path = self._new_rank_image_path(
-            "daily_group_leaderboard" if daily else "history_group_leaderboard"
+            "weekly_group_leaderboard" if weekly else ("daily_group_leaderboard" if daily else "history_group_leaderboard")
         )
         try:
             await asyncio.to_thread(
                 render_group_rank_image,
                 output_path,
-                title="今日群聊Poke榜" if daily else "历史群聊Poke榜",
-                subtitle="各群被戳次数 · 04:00 切日" if daily else "各群被戳次数 · 历史累计",
+                title="本周群聊Poke榜" if weekly else ("今日群聊Poke榜" if daily else "历史群聊Poke榜"),
+                subtitle=self._weekly_rank_subtitle(summary, "各群被戳次数") if weekly else ("各群被戳次数 · 04:00 切日" if daily else "各群被戳次数 · 历史累计"),
                 summary=summary,
                 rank_limit=rank_limit,
             )
@@ -1152,7 +1229,7 @@ class Main(Star):
             logger.exception(f"生成群聊 Poke 排行榜图片失败: {exc}")
             return event.plain_result("群聊排行榜生成失败，请检查字体和 Pillow 环境。")
 
-    @filter.command("poke群排行")
+    @filter.command("poke群排行", alias={"poke群榜", "poke日群榜", "poke今日群排行"})
     async def poke_group_rank(self, event: AstrMessageEvent, limit: str = ""):
         """查看各群在本统计日被戳总次数的排行榜。"""
         if not self.poke_stats_enabled:
@@ -1168,7 +1245,23 @@ class Main(Star):
             event, daily=True, rank_limit=rank_limit
         )
 
-    @filter.command("poke历史群排行")
+    @filter.command("poke周群排行", alias={"poke周群榜", "poke本周群排行", "poke群周排行"})
+    async def poke_week_group_rank(self, event: AstrMessageEvent, limit: str = ""):
+        """查看各群在本周被戳总次数的排行榜。"""
+        if not self.poke_stats_enabled:
+            yield event.plain_result("Poke 统计功能当前未启用。")
+            return
+        rank_limit, error = parse_group_rank_limit(
+            limit, max_limit=self.poke_rank_max_limit, command_name="poke周群排行"
+        )
+        if error:
+            yield event.plain_result(error)
+            return
+        yield await self._render_group_leaderboard_result(
+            event, daily=False, weekly=True, rank_limit=rank_limit
+        )
+
+    @filter.command("poke历史群排行", alias={"poke历史群榜", "poke累计群排行", "poke群历史排行"})
     async def poke_history_group_rank(self, event: AstrMessageEvent, limit: str = ""):
         """查看各群自启用统计以来被戳总次数的排行榜。"""
         if not self.poke_stats_enabled:

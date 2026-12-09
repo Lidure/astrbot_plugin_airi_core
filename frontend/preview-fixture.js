@@ -17,8 +17,10 @@
   const ranks = {
     daily_users:[{id:"9876543210",name:"粉色心愿",
       count:30}],
+    weekly_users:[],
     history_users:[{id:"12345678901",name:"甜心星光",count:100}],
     daily_groups:[{id:"1122334455",name:"花语小屋",count:20}],
+    weekly_groups:[],
     history_groups:[{id:"1122334455",name:"Airi 互动交流",count:76}]
   };
   const state = {

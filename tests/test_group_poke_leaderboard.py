@@ -144,8 +144,8 @@ class GroupRankRendererTests(unittest.TestCase):
 class MainGroupRankWiringTests(unittest.TestCase):
     def test_both_group_rank_commands_registered_and_use_rank_limit(self):
         src = (Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8")
-        self.assertIn('@filter.command("poke群排行")', src)
-        self.assertIn('@filter.command("poke历史群排行")', src)
+        self.assertIn('@filter.command("poke群排行",', src)
+        self.assertIn('@filter.command("poke历史群排行",', src)
         self.assertIn("self._poke_store.daily_group_leaderboard()", src)
         self.assertIn("self._poke_store.historical_group_leaderboard()", src)
         self.assertIn("render_group_rank_image", src)

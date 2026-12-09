@@ -34,8 +34,10 @@ MOCK_SDK = r"""
   const ranks = {
     daily_users:[{id:"9876543210",name:"测试QQ昵称 <img src=x onerror=alert(1)>",
       count:30}],
+    weekly_users:[],
     history_users:[{id:"12345678901",name:"",count:100}],
     daily_groups:[{id:"1122334455",name:"测试群名称",count:20}],
+    weekly_groups:[],
     history_groups:[{id:"1122334455",name:"很长的群名称" + "长".repeat(70),count:76}]
   };
   const state = {

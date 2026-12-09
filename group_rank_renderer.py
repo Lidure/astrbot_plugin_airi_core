@@ -211,7 +211,7 @@ def render_group_rank_image(
 
     glass_panel(image, (left, footer_y, right, footer_y + footer_h), 26,
                 colors["panel"], colors["border"])
-    label = "今日被戳" if summary.get("is_daily") else "历史被戳"
+    label = "本周被戳" if summary.get("is_weekly") else ("今日被戳" if summary.get("is_daily") else "历史被戳")
     stats = [
         (label, f"{int(summary.get('total_pokes', 0))} 次"),
         ("参与群聊", f"{int(summary.get('total_groups', 0))} 个"),
