@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-DEFAULT_RANK_LIMIT = 10
+DEFAULT_RANK_LIMIT = 15
 DEFAULT_RANK_MAX_LIMIT = 100
 MIN_RANK_MAX_LIMIT = 10
 HARD_MAX_RANK_LIMIT = 100
@@ -55,7 +55,7 @@ def parse_rank_command_args(
         return min(int(first), max_limit), second, None
 
     if not first:
-        return DEFAULT_RANK_LIMIT, None, None
+        return min(DEFAULT_RANK_LIMIT, max_limit), None, None
 
     if not first.isdigit():
         return (
@@ -67,7 +67,7 @@ def parse_rank_command_args(
     # Preserve the historical one-argument QQ query syntax. QQ numbers are
     # normally at least five digits, while this plugin caps rank rows at 100.
     if len(first) >= 5:
-        return DEFAULT_RANK_LIMIT, first, None
+        return min(DEFAULT_RANK_LIMIT, max_limit), first, None
 
     requested = int(first)
     if requested <= 0:
@@ -82,7 +82,7 @@ def parse_group_rank_limit(
     """Only an optional visible-group count is accepted in cross-group rankings."""
     text = str(arg or "").strip()
     if not text:
-        return DEFAULT_RANK_LIMIT, None
+        return min(DEFAULT_RANK_LIMIT, normalize_rank_max_limit(max_limit)), None
     if not text.isdigit() or int(text) <= 0:
         return None, f"群聊排行人数必须是正整数，例如：/{command_name} 50"
     return min(int(text), normalize_rank_max_limit(max_limit)), None
