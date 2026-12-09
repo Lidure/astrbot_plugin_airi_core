@@ -10,8 +10,8 @@ from poke_rank_options import (
 
 
 class RankLimitConfigTests(unittest.TestCase):
-    def test_default_display_limit_is_always_ten(self):
-        self.assertEqual(DEFAULT_RANK_LIMIT, 10)
+    def test_default_display_limit_is_fifteen(self):
+        self.assertEqual(DEFAULT_RANK_LIMIT, 15)
 
     def test_max_limit_defaults_to_one_hundred_and_is_bounded(self):
         self.assertEqual(normalize_rank_max_limit(None), 100)
@@ -21,11 +21,18 @@ class RankLimitConfigTests(unittest.TestCase):
 
 
 class RankCommandArgTests(unittest.TestCase):
-    def test_no_args_uses_default_ten(self):
+    def test_no_args_uses_default_fifteen(self):
         limit, qq, error = parse_rank_command_args(
             "", "", max_limit=80, command_name="poke排行"
         )
-        self.assertEqual((limit, qq, error), (10, None, None))
+        self.assertEqual((limit, qq, error), (15, None, None))
+
+    def test_default_respects_configured_maximum(self):
+        for arg in ("", "123456789"):
+            limit, _, error = parse_rank_command_args(
+                arg, "", max_limit=12, command_name="poke排行"
+            )
+            self.assertEqual((limit, error), (12, None))
 
     def test_single_small_number_is_rank_limit(self):
         limit, qq, error = parse_rank_command_args(
@@ -43,7 +50,7 @@ class RankCommandArgTests(unittest.TestCase):
         limit, qq, error = parse_rank_command_args(
             "123456789", "", max_limit=80, command_name="poke排行"
         )
-        self.assertEqual((limit, qq, error), (10, "123456789", None))
+        self.assertEqual((limit, qq, error), (15, "123456789", None))
 
     def test_limit_and_qq_can_be_used_together(self):
         limit, qq, error = parse_rank_command_args(
