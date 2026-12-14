@@ -225,6 +225,12 @@
     "description": "好友申请与群邀请",
     "hint": "自动同意好友、首次好友帮助，或由指定管理员人工审批。",
     "items": {
+      "auto_accept_group_invite": {
+        "type": "bool",
+        "description": "自动同意群邀请",
+        "hint": "开启后自动接受邀请 Bot 本人入群的 OneBot 请求（包括 SnowLuma 私聊邀请卡片），黑名单优先。不处理邀请其他成员的请求。",
+        "default": false
+      },
       "auto_accept_friend_request": {
         "type": "bool",
         "description": "自动同意好友申请",
@@ -505,5 +511,30 @@
     "hint": "系统内部使用，请勿修改。",
     "default": false,
     "invisible": true
+  },
+  "group_guard": {
+    "type": "object",
+    "description": "群聊保护",
+    "hint": "直接使用 AstrBot 原生黑名单，无独立名单。",
+    "items": {
+      "auto_blacklist": {
+        "type": "bool",
+        "description": "被踢出群聊自动拉黑",
+        "hint": "仅处理 OneBot kick_me 事件，不处理主动退出、其他成员被踢或群解散。",
+        "default": true
+      },
+      "reject_reentry": {
+        "type": "bool",
+        "description": "拒绝黑名单群再次入群",
+        "hint": "自动拒绝群邀请；若被直接加入黑名单群则自动退出。",
+        "default": true
+      },
+      "notify_admin": {
+        "type": "bool",
+        "description": "自动拉黑后通知管理员",
+        "hint": "向 AstrBot 配置中数字 QQ 管理员发送一次私聊通知。",
+        "default": true
+      }
+    }
   }
 }

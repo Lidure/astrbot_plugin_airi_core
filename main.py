@@ -40,6 +40,7 @@ if __package__:
     from .qzone_auto_like import QzoneAutoLike
     from .group_rank_renderer import render_group_rank_image, resolve_group_display_names
     from .request_approval import RequestApprovalManager
+    from .group_guard import GroupGuard, GroupGuardHook
     from .mention_media import (
         collect_mention_image_urls,
         quoted_image_placeholder_present,
@@ -77,6 +78,7 @@ else:
     from qzone_auto_like import QzoneAutoLike
     from group_rank_renderer import render_group_rank_image, resolve_group_display_names
     from request_approval import RequestApprovalManager
+    from group_guard import GroupGuard, GroupGuardHook
     from mention_media import (
         collect_mention_image_urls,
         quoted_image_placeholder_present,
@@ -509,6 +511,17 @@ class Main(Star):
 
     async def initialize(self):
         try:
+            from astrbot.core.platform.sources.aiocqhttp.aiocqhttp_platform_adapter import AiocqhttpAdapter
+            guard = GroupGuard(self.context.astrbot_config_mgr,
+                               lambda: self.config.get("group_guard", {}), logger,
+                               auto_accept_invites=lambda: self.config.get("request_settings", {}).get("auto_accept_group_invite", False) is True)
+            self._group_guard_hook = GroupGuardHook(AiocqhttpAdapter, guard)
+            self._request_approval.group_blocked = lambda group: (
+                guard.blocked(group))
+            logger.info("Airi 群保护：已接入 AstrBot 原生黑名单")
+        except (ImportError, AttributeError):
+            logger.exception("Airi 群保护：当前 AstrBot 版本不支持事件接入")
+        try:
             from aiocqhttp import CQHttp
             self._image_summary_hook = ImageSummaryHook(CQHttp, lambda: self.config, logger.warning)
         except ImportError:
@@ -775,6 +788,9 @@ class Main(Star):
                 await self._set_console_tool("group_mute", self.mute_tool_enabled, MuteTool)
 
     async def terminate(self):
+        guard_hook = getattr(self, "_group_guard_hook", None)
+        if guard_hook is not None:
+            guard_hook.close()
         hook = getattr(self, "_image_summary_hook", None)
         if hook is not None:
             hook.close()

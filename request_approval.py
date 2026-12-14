@@ -80,6 +80,7 @@ class PendingRequestStore:
 class RequestApprovalManager:
     def __init__(self, path: str | Path):
         self.store = PendingRequestStore(path)
+        self.group_blocked = lambda group: False
 
     @staticmethod
     def _parse_raw(raw: Any) -> dict[str, Any] | None:
@@ -100,6 +101,8 @@ class RequestApprovalManager:
             }
 
         if request_type == "group" and raw.get("sub_type") == "invite":
+            if "invited_id" in raw and str(raw.get("invited_id")) != str(raw.get("self_id")):
+                return None
             return {
                 "kind": "group_invite",
                 "flag": flag,
@@ -294,6 +297,8 @@ class RequestApprovalManager:
             return f"未找到待审批申请 {request_id}，可能已处理或编号有误。"
         if client is None:
             return "审批失败：当前 OneBot 客户端不可用。"
+        if approve and item.get("kind") == "group_invite" and self.group_blocked(str(item.get("group_id") or "")):
+            return "审批失败：该群在 AstrBot 原生黑名单中，请先解除拉黑。"
         try:
             if item.get("kind") == "friend":
                 await client.set_friend_add_request(
@@ -340,6 +345,8 @@ class RequestApprovalManager:
         if client is None:
             return "审批失败：当前 OneBot 客户端不可用。"
 
+        if approve and item.get("kind") == "group_invite" and self.group_blocked(str(item.get("group_id") or "")):
+            return "审批失败：该群在 AstrBot 原生黑名单中，请先解除拉黑。"
         try:
             if item.get("kind") == "friend":
                 await client.set_friend_add_request(
