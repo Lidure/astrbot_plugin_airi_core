@@ -1,12 +1,23 @@
 from __future__ import annotations
 
 import json
+import hashlib
+import asyncio
+import base64
+import io
 import os
 import tempfile
 from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+from PIL import Image
+
+if __package__:
+    from .avatar_cache import _download_bytes, qq_group_avatar_url
+else:
+    from avatar_cache import _download_bytes, qq_group_avatar_url
 
 
 SNOWLUMA_FRIEND_REQUEST_PROMPT = "请求添加你为好友"
@@ -20,13 +31,13 @@ class PendingRequestStore:
 
     def _load(self) -> dict[str, Any]:
         if not self.path.exists():
-            return {"next_id": 1, "requests": {}}
+            return {"next_id": 1, "requests": {}, "history": {}}
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError, TypeError):
-            return {"next_id": 1, "requests": {}}
+            return {"next_id": 1, "requests": {}, "history": {}}
         if not isinstance(data, dict):
-            return {"next_id": 1, "requests": {}}
+            return {"next_id": 1, "requests": {}, "history": {}}
         next_id = data.get("next_id", 1)
         requests = data.get("requests", {})
         try:
@@ -35,7 +46,8 @@ class PendingRequestStore:
             next_id = 1
         if not isinstance(requests, dict):
             requests = {}
-        return {"next_id": next_id, "requests": requests}
+        history = data.get("history", {})
+        return {"next_id": next_id, "requests": requests, "history": history if isinstance(history, dict) else {}}
 
     def _save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -64,6 +76,102 @@ class PendingRequestStore:
         self._data["requests"][request_id] = item
         self._save()
         return dict(item)
+
+    def find_invite(self, request):
+        for item in self._data["requests"].values():
+            if (isinstance(item, dict) and item.get("kind") == "group_invite"
+                    and str(item.get("flag")) == str(request.get("flag"))
+                    and str(item.get("group_id")) == str(request.get("group_id"))
+                    and str(item.get("self_id") or request.get("self_id") or "") == str(request.get("self_id") or item.get("self_id") or "")):
+                return dict(item)
+        return None
+
+    def add_invite(self, request):
+        existing = self.find_invite(request)
+        if existing:
+            return existing, False
+        return self.add(request), True
+
+    @staticmethod
+    def invite_key(item):
+        return hashlib.sha256(json.dumps([str(item.get(k) or "") for k in
+            ("self_id","group_id","flag")],ensure_ascii=False).encode()).hexdigest()
+
+    def known_invite(self, raw):
+        return self.invite_key(raw) in self._data["history"]
+
+    def history_item(self, request_id):
+        return next((dict(x) for x in self._data["history"].values()
+                     if isinstance(x,dict) and x.get("request_id")==request_id),None)
+
+    def record_group_result(self, item, outcome, method, *, remove_pending=True, processed_at=None):
+        if item.get("kind") != "group_invite":
+            return None
+        key = self.invite_key(item)
+        previous = self._data["history"].copy()
+        pending = self._data["requests"].copy()
+        prior = previous.get(key, {})
+        row = {k:v for k,v in item.items() if k != "flag"}
+        # Keep the original request identity and historical metadata.
+        row["request_id"] = prior.get("request_id") or item.get("request_id")
+        # A join notice may arrive before the approval API responds.
+        row["outcome"] = "joined" if prior.get("outcome")=="joined" and outcome in ("approved","uncertain") else outcome
+        row["method"] = method
+        if prior.get("joined_at"):
+            row["joined_at"] = prior["joined_at"]
+        row["processed_at"] = processed_at if processed_at is not None else datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        if prior.get("group_profile") and not row.get("group_profile"):
+            row["group_profile"] = prior["group_profile"]
+        self._data["history"][key] = row
+        if remove_pending:
+            self._data["requests"].pop(item.get("request_id"),None)
+        # Bound persistent storage; newest records stay available.
+        if len(self._data["history"]) > 1000:
+            oldest = min(self._data["history"],key=lambda k:self._data["history"][k].get("processed_at",""))
+            self._data["history"].pop(oldest)
+        try:
+            self._save()
+        except Exception:
+            self._data["history"],self._data["requests"] = previous,pending
+            raise
+        return dict(row)
+
+    def remove_group_invites(self, group, bot, flag=None):
+        items = [dict(item) for item in self._data["requests"].values()
+                 if isinstance(item,dict) and item.get("kind")=="group_invite"
+                 and str(item.get("group_id"))==str(group)
+                 and str(item.get("self_id") or "")==str(bot)
+                 and (flag is None or item.get("flag")==flag)]
+        for item in items:
+            self.record_group_result(item,"joined","join_notice")
+        # Upgrade a successful approval to confirmed membership without changing its method.
+        if flag is None:
+            changed = False
+            for row in self._data["history"].values():
+                if (str(row.get("group_id"))==str(group) and str(row.get("self_id"))==str(bot)
+                    and row.get("outcome") in ("approved","uncertain")):
+                    row["outcome"]="joined"
+                    row["joined_at"]=datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                    changed=True
+            if changed:
+                self._save()
+        return len(items)
+
+    def update_group_profile(self, request_id, profile):
+        item = self._data["requests"].get(request_id)
+        if not isinstance(item,dict):
+            item = next((row for row in self._data["history"].values() if row.get("request_id")==request_id),None)
+        if not isinstance(item, dict) or item.get("kind") != "group_invite":
+            return False
+        previous = dict(item)
+        item["group_profile"] = dict(profile)
+        try:
+            self._save()
+        except Exception:
+            item.clear()
+            item.update(previous)
+            raise
+        return True
 
     def get(self, request_id: str) -> dict[str, Any] | None:
         item = self._data.get("requests", {}).get(str(request_id).strip().upper())
@@ -111,6 +219,122 @@ class RequestApprovalManager:
                 "comment": str(raw.get("comment") or "无"),
             }
         return None
+
+    def queue_group_invite(self, raw, *, status="pending", source=None,
+                           nickname="", group_name="", created_at=None):
+        request = self._parse_raw(raw)
+        if not request or request["kind"] != "group_invite":
+            raise ValueError("无效的群邀请")
+        group, bot, user = (str(raw.get(k) or "") for k in ("group_id", "self_id", "user_id"))
+        if not all(v.isascii() and v.isdigit() and int(v) > 0 for v in (group, bot, user)) or bot == user:
+            raise ValueError("无效的群邀请身份")
+        flag = request["flag"]
+        if flag.startswith("slreq:"):
+            parts = flag.split(":")
+            if (len(parts) != 6 or parts[1] != "1" or not parts[2].isascii()
+                    or not parts[2].isdigit() or int(parts[2]) <= 0 or parts[3] != group
+                    or parts[4] not in ("2", "22") or parts[5] not in ("0", "1")):
+                raise ValueError("审批凭据与群邀请不匹配")
+        request["self_id"] = bot
+        request["source"] = source or ("snowluma_card" if flag.startswith("slreq:") and flag.split(":")[4] == "2" else "onebot_invite")
+        request["status"] = status
+        request["nickname"] = nickname or str(raw.get("nickname") or "")
+        request["group_name"] = group_name or str(raw.get("group_name") or "")
+        if created_at:
+            request["created_at"] = created_at
+        elif type(raw.get("time")) is int and raw["time"] > 0:
+            try:
+                request["created_at"] = datetime.fromtimestamp(raw["time"]).strftime("%Y-%m-%d %H:%M:%S")
+            except (OSError, OverflowError, ValueError):
+                pass
+        return self.store.add_invite(request)
+
+    @staticmethod
+    def normalize_group_profile(group, info):
+        if not isinstance(info, Mapping) or str(info.get("group_id", "")) != str(group):
+            raise ValueError("群资料与邀请群号不匹配")
+        def string(key, limit=3000):
+            value = info.get(key)
+            return value.strip()[:limit] if isinstance(value, str) else ""
+        def positive(key):
+            value = info.get(key)
+            return value if type(value) is int and 0 < value <= 10**10 else None
+        name = string("group_name", 200)
+        description = string("group_description")
+        memo = string("group_memo")
+        count, capacity = positive("member_count"), positive("max_member_count")
+        if not any((name, description, memo, count, capacity)):
+            raise ValueError("QQ 未返回可用群资料")
+        return {"name": name, "description": description, "memo": memo,
+                "member_count": count, "max_member_count": capacity,
+                "created_timestamp": positive("group_create_time"),
+                "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
+
+    @staticmethod
+    def group_avatar_data(group):
+        group = str(group)
+        if not group.isascii() or not group.isdigit() or len(group) > 20:
+            return ""
+        try:
+            raw = _download_bytes(qq_group_avatar_url(group))
+            with Image.open(io.BytesIO(raw)) as img:
+                if img.width * img.height > 4000000:
+                    return ""
+                img.thumbnail((128,128))
+                output = io.BytesIO()
+                img.convert("RGB").save(output, format="JPEG", quality=85)
+            return "data:image/jpeg;base64," + base64.b64encode(output.getvalue()).decode("ascii")
+        except Exception:
+            return ""
+
+    async def refresh_group_profile(self, request_id, client):
+        item = self.store.get(request_id) or self.store.history_item(request_id)
+        if not item or item.get("kind") != "group_invite":
+            raise ValueError("未找到群邀请")
+        group, bot = str(item.get("group_id") or ""), str(item.get("self_id") or "")
+        if not group.isascii() or not group.isdigit() or len(group) > 20:
+            raise ValueError("群号无效")
+        call = getattr(client, "call_action", None)
+        if callable(call):
+            params = {"group_id": int(group), "no_cache": False}
+            if bot.isascii() and bot.isdigit():
+                params["self_id"] = int(bot)
+            coro = call("get_group_info", **params)
+        else:
+            coro = client.get_group_info(group_id=int(group), no_cache=False)
+        result, avatar = await asyncio.gather(
+            asyncio.wait_for(coro, timeout=8),
+            asyncio.to_thread(self.group_avatar_data, group),
+            return_exceptions=True)
+        if isinstance(result, BaseException):
+            raise RuntimeError("QQ 暂时无法返回群资料") from result
+        profile = self.normalize_group_profile(group, result)
+        previous = item.get("group_profile") or {}
+        profile["avatar"] = avatar if isinstance(avatar, str) and avatar else previous.get("avatar", "")
+        if not self.store.update_group_profile(request_id, profile):
+            raise ValueError("该邀请已处理")
+        return profile
+
+    @staticmethod
+    def public_group_profile(item):
+        profile = item.get("group_profile")
+        if not isinstance(profile, dict):
+            return {}
+        result = {key: profile.get(key) for key in ("name","description","memo","member_count","max_member_count","created_timestamp","updated_at")}
+        avatar = profile.get("avatar")
+        result["avatar"] = avatar if isinstance(avatar, str) and avatar.startswith("data:image/jpeg;base64,") and len(avatar) < 100000 else ""
+        return result
+
+    @staticmethod
+    async def _review_group(client, item, approve):
+        params = {"flag": str(item.get("flag") or ""), "sub_type": "invite", "approve": approve}
+        bot = str(item.get("self_id") or "")
+        if bot.isascii() and bot.isdigit() and int(bot) > 0:
+            call = getattr(client, "call_action", None)
+            if not callable(call):
+                raise RuntimeError("无法定位邀请所属 Bot，请在对应账号中处理")
+            return await call("set_group_add_request", self_id=int(bot), **params)
+        return await client.set_group_add_request(**params)
 
     @staticmethod
     async def _safe_nickname(client: Any, user_id: str) -> str:
@@ -306,17 +530,18 @@ class RequestApprovalManager:
                 )
                 label = "好友申请"
             elif item.get("kind") == "group_invite":
-                await client.set_group_add_request(
-                    flag=str(item.get("flag") or ""),
-                    sub_type="invite",
-                    approve=approve,
-                )
+                await self._review_group(client, item, approve)
                 label = "群邀请"
             else:
                 return f"审批失败：申请 {request_id} 类型无效。"
         except Exception as exc:
+            if item.get("kind") == "group_invite":
+                self.store.record_group_result(item,"uncertain","web",remove_pending=False)
             return f"审批失败：{exc}。申请 {request_id} 已保留，可稍后重试。"
-        self.store.remove(request_id)
+        if item.get("kind") == "group_invite":
+            self.store.record_group_result(item,"approved" if approve else "rejected","web")
+        else:
+            self.store.remove(request_id)
         action = "同意" if approve else "拒绝"
         return f"已{action}{label} {request_id}。"
 
@@ -354,17 +579,17 @@ class RequestApprovalManager:
                 )
                 label = "好友申请"
             elif item.get("kind") == "group_invite":
-                await client.set_group_add_request(
-                    flag=str(item.get("flag") or ""),
-                    sub_type="invite",
-                    approve=approve,
-                )
+                await self._review_group(client, item, approve)
                 label = "群邀请"
             else:
                 return f"审批失败：申请 {request_id} 类型无效。"
         except Exception as exc:
+            if item.get("kind") == "group_invite":
+                self.store.record_group_result(item,"uncertain","chat",remove_pending=False)
             return f"审批失败：{exc}。申请 {request_id} 已保留，可稍后重试。"
-
-        self.store.remove(request_id)
+        if item.get("kind") == "group_invite":
+            self.store.record_group_result(item,"approved" if approve else "rejected","chat")
+        else:
+            self.store.remove(request_id)
         action = "同意" if approve else "拒绝"
         return f"已{action}{label} {request_id}。"

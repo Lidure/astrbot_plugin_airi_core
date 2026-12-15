@@ -18,6 +18,7 @@ if __package__:
         _truncate_label,
         center_text_xy,
         draw_rank_header,
+        build_rank_header_stats,
     )
 else:
     from rank_backgrounds import choose_rank_background, create_rank_canvas, palette, glass_panel, draw_rank_track
@@ -29,6 +30,7 @@ else:
         _truncate_label,
         center_text_xy,
         draw_rank_header,
+        build_rank_header_stats,
     )
 
 
@@ -128,26 +130,24 @@ def render_group_rank_image(
     width = 960
     left, right = 34, 926
     top = 32
-    header_h, gap, row_h, footer_h = RANK_HEADER_HEIGHT, 20, 76, 128
+    header_h, gap, row_h = RANK_HEADER_HEIGHT, 20, 76
     list_h = max(160, 28 + len(entries) * row_h)
     list_top = top + header_h + gap
-    footer_y = list_top + list_h + gap
-    height = footer_y + footer_h + 32
+    height = list_top + list_h + 32
 
     theme, source = choose_rank_background()
     colors = palette(theme)
     image = create_rank_canvas(width, height, theme, source)
     draw = ImageDraw.Draw(image)
     draw_rank_header(image, (left, top, right, top + header_h), title=title,
-                     subtitle=subtitle, updated_at=summary.get("updated_at"), colors=colors)
+                     subtitle=subtitle, updated_at=summary.get("updated_at"), colors=colors,
+                     stats=build_rank_header_stats(summary, group_board=True))
 
     subtitle_font = _load_font(20)
     small_font = _load_font(18)
     rank_font = _load_font(21, True)
     name_font = _load_font(25, True)
     count_font = _load_font(27, True)
-    stat_label_font = _load_font(17)
-    stat_value_font = _load_font(29, True)
 
     glass_panel(image, (left, list_top, right, list_top + list_h), 28,
                 colors["panel"], colors["border"])
@@ -208,31 +208,6 @@ def render_group_rank_image(
                 (right - 44 - text_width, y + 11),
                 text, font=count_font, fill=colors["count"]
             )
-
-    glass_panel(image, (left, footer_y, right, footer_y + footer_h), 26,
-                colors["panel"], colors["border"])
-    label = "本周被戳" if summary.get("is_weekly") else ("今日被戳" if summary.get("is_daily") else "历史被戳")
-    stats = [
-        (label, f"{int(summary.get('total_pokes', 0))} 次"),
-        ("参与群聊", f"{int(summary.get('total_groups', 0))} 个"),
-        ("榜单显示", f"{len(entries)} 个"),
-    ]
-    col_w = (right - left - 44) // 3
-    for i, (stat_label, stat_value) in enumerate(stats):
-        x = left + 22 + i * col_w
-        if i:
-            draw.line(
-                (x - 12, footer_y + 26, x - 12, footer_y + footer_h - 26),
-                fill=colors["divide"], width=2
-            )
-        draw.text(
-            (x + 12, footer_y + 27), stat_label,
-            font=stat_label_font, fill=colors["muted"]
-        )
-        draw.text(
-            (x + 12, footer_y + 60), stat_value,
-            font=stat_value_font, fill=colors["stat"]
-        )
 
     temp_output = output.with_name(output.stem + ".tmp" + output.suffix)
     image.save(temp_output, format="PNG", optimize=True)

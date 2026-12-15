@@ -8,12 +8,14 @@ from typing import Any
 
 if __package__:
     from .config_sections import PATHS
+    from .rank_backgrounds import GALLERY_DEFAULTS, valid_category, valid_clock
     from .image_summary import normalize_rules
     from .sticker_trigger import RANGES as STICKER_RANGES, validate_command
     from .poke_stats import extract_onebot_profile_name
     from .group_rank_renderer import extract_onebot_group_names
 else:
     from config_sections import PATHS
+    from rank_backgrounds import GALLERY_DEFAULTS, valid_category, valid_clock
     from image_summary import normalize_rules
     from sticker_trigger import RANGES as STICKER_RANGES, validate_command
     from poke_stats import extract_onebot_profile_name
@@ -28,7 +30,9 @@ BOOL_KEYS = frozenset({
     "ignore_official_qq_bots_enabled", "keyword_wakeup_enabled",
     "keyword_wakeup_private_enabled", "mention_tool_enabled", "mute_tool_enabled",
     "welcome_enabled", "auto_accept_friend_request", "friend_welcome_enabled", "request_approval_enabled",
+    "auto_accept_group_invite", "group_guard_auto_blacklist", "group_guard_reject_reentry", "group_guard_notify_admin",
     "poke_stats_enabled", "qzone_auto_like_enabled", "qzone_dry_run",
+    "poke_background_fallback", "poke_background_avoid_repeat",
 })
 LIST_KEYS = frozenset({
     "sticker_trigger_groups",
@@ -41,6 +45,8 @@ INT_RANGES = {
     "mute_duration_min": (1, 60),
     "mute_duration_max": (1, 43200),
     "poke_rank_max_limit": (10, 100),
+    "poke_background_light_opacity": (40, 90),
+    "poke_background_dark_opacity": (40, 90),
     "qzone_poll_interval_sec": (120, 86400),
     "qzone_max_likes_per_cycle": (1, 10),
     "qzone_friend_batch_size": (0, 20),
@@ -183,6 +189,18 @@ def validate_settings(payload: Any) -> dict[str, Any]:
                     items.append(item)
                     seen.add(folded)
             clean[key] = items
+        elif key == "poke_background_source":
+            if value not in ("gallery", "builtin"):
+                raise ValueError("背景来源只支持 gallery 或 builtin")
+            clean[key] = value
+        elif key in {"poke_background_light_category", "poke_background_dark_category"}:
+            if not valid_category(value):
+                raise ValueError("请选择有效的画廊分类名称，不允许路径或控制字符")
+            clean[key] = value
+        elif key in {"poke_background_day_start", "poke_background_night_start"}:
+            if not valid_clock(value):
+                raise ValueError("背景切换时间必须为 HH:MM")
+            clean[key] = value
         elif key == "keyword_wakeup_mode":
             if not isinstance(value, str) or value not in {"contains", "prefix"}:
                 raise ValueError("关键词匹配方式只支持 contains 或 prefix")
@@ -213,7 +231,10 @@ def validate_settings(payload: Any) -> dict[str, Any]:
 
 
 def validate_combined_settings(current: dict[str, Any], updates: dict[str, Any]) -> None:
-    merged = {**current, **updates}
+    merged = {**GALLERY_DEFAULTS, **current, **updates}
+    if {"poke_background_day_start", "poke_background_night_start"} & updates.keys():
+        if merged["poke_background_day_start"] == merged["poke_background_night_start"]:
+            raise ValueError("亮色与暗色开始时间不能相同")
     try:
         if "mute_duration_min" in updates or "mute_duration_max" in updates:
             if int(merged.get("mute_duration_min", 1)) > int(merged.get("mute_duration_max", 10)):
@@ -234,6 +255,7 @@ def requires_confirmation(current: dict[str, Any], updates: dict[str, Any]) -> b
     """Require a second, explicit confirmation before enabling external actions."""
     for key in (
         "auto_accept_friend_request", "friend_welcome_enabled", "request_approval_enabled",
+        "auto_accept_group_invite", "group_guard_auto_blacklist", "group_guard_reject_reentry", "group_guard_notify_admin",
         "welcome_enabled", "mute_tool_enabled", "qzone_auto_like_enabled",
     ):
         if updates.get(key) is True and current.get(key) is not True:
@@ -287,6 +309,24 @@ def register_console_routes(context, plugin_name: str, plugin, *, web=None) -> N
         return await state()
 
 
+    async def request_profile():
+        payload = await web.request.json(default=None)
+        if not isinstance(payload, dict) or set(payload) != {"request_id"}:
+            return _error(web, "请求字段不正确")
+        request_id = payload.get("request_id")
+        if not isinstance(request_id, str) or not re.fullmatch(r"A\d{3,8}", request_id):
+            return _error(web, "申请编号格式不正确")
+        bot = getattr(plugin, "_onebot_bot", None)
+        if bot is None:
+            return _error(web, "OneBot 尚未连接，请稍后刷新。", 409)
+        try:
+            await plugin._request_approval.refresh_group_profile(request_id, bot)
+        except (ValueError, RuntimeError) as exc:
+            return _error(web, str(exc), 409)
+        except Exception:
+            return _error(web, "群资料读取失败，已保留已有信息。", 500)
+        return web.json_response({"status": "ok", "state": plugin.console_state()})
+
     async def request_review():
         payload = await web.request.json(default=None)
         if not isinstance(payload, dict) or set(payload) != {"request_id", "approve", "confirm"}:
@@ -312,6 +352,21 @@ def register_console_routes(context, plugin_name: str, plugin, *, web=None) -> N
             return _error(web, message, 409)
         return web.json_response({"status": "ok", "message": message, "state": plugin.console_state()})
 
+    async def unblock_group():
+        payload = await web.request.json(default=None)
+        if not isinstance(payload, dict) or set(payload) != {"group_id", "confirm"}:
+            return _error(web, "请求字段不正确")
+        group = payload.get("group_id")
+        if not isinstance(group, str) or not re.fullmatch(r"[1-9][0-9]{0,19}", group):
+            return _error(web, "群号格式不正确")
+        if payload.get("confirm") is not True:
+            return _error(web, "请确认解除拉黑。", 409)
+        try:
+            removed = await plugin.console_unblock_group(group)
+            return web.json_response({"status": "ok", "removed": removed, "state": plugin.console_state()})
+        except Exception:
+            return _error(web, "解除失败或部分配置未保存，请刷新并检查 AstrBot 原生黑名单。", 500)
+
     async def qzone_scan():
         payload = await web.request.json(default=None)
         if not isinstance(payload, dict) or set(payload) - {"confirm_side_effects"}:
@@ -336,7 +391,9 @@ def register_console_routes(context, plugin_name: str, plugin, *, web=None) -> N
         ("console/state", state, "GET", "读取 Airi 控制中心配置、统计与运行状态"),
         ("console/poke-ranks", poke_ranks, "GET", "读取排行昵称、完整 QQ 号与群号"),
         ("console/settings", settings, "POST", "保存并应用 Airi Core 可视化设置"),
+        ("console/requests/profile", request_profile, "POST", "刷新待处理邀请群资料"),
         ("console/requests/review", request_review, "POST", "通过控制台审批好友申请或群邀请"),
+        ("console/groups/unblock", unblock_group, "POST", "解除 AstrBot 原生群黑名单"),
         ("console/qzone/scan", qzone_scan, "POST", "手动扫描 QQ 空间好友新说说"),
     ):
         context.register_web_api(f"/{plugin_name}/{path}", handler, [method], description)

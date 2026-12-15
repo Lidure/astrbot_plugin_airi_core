@@ -26,9 +26,49 @@ class RankHeaderTests(unittest.TestCase):
              patch.object(poke_stats.Image, "open", side_effect=AssertionError("unexpected art load")):
             poke_stats.draw_rank_header(canvas, box, title="今日Poke榜",
                                         subtitle="今日榜", updated_at="2026-12-07 17:19:00")
-        self.assertEqual(fitted.call_count, 3)
+        self.assertEqual(poke_stats.RANK_HEADER_HEIGHT, 84)
+        self.assertEqual(fitted.call_count, 1)
+        self.assertEqual(fitted.call_args.args[1], "今日Poke榜")
+        self.assertTrue(fitted.call_args.kwargs["center_y"])
         for call in fitted.call_args_list:
-            self.assertEqual(call.args[4], 926 - 34 - (34 + 34))
+            self.assertEqual(call.args[4], 926 - 30 - (34 + 30))
+
+    def test_summary_chips_and_no_footer(self):
+        summary={"total_pokes":335,"unique_users":4,"group_total_rank":3,"group_total_groups":27}
+        self.assertEqual(poke_stats.build_rank_header_stats(summary),["被戳总数 335 次","参与用户 4 人","群排名 3/27"])
+        self.assertEqual(poke_stats.build_rank_header_stats({**summary,"is_global_scope":True}),["被戳总数 335 次","参与用户 4 人"])
+        self.assertEqual(poke_stats.build_rank_header_stats({"total_pokes":335,"total_groups":27},group_board=True),["被戳总数 335 次","参与群聊 27 群"])
+        box=(34,32,926,116)
+        canvas=Image.new("RGB",(960,148),"white")
+        with patch.object(poke_stats,"_draw_fitted_header_text") as fitted:
+            poke_stats.draw_rank_header(canvas,box,title="今日Poke榜",subtitle="unused",updated_at=None,
+                colors=rank_backgrounds.LIGHT,stats=["被戳总数 335 次","参与用户 4 人","群排名 3/27"])
+        calls=fitted.call_args_list
+        self.assertEqual(len(calls),4)
+        self.assertTrue(all(c.args[3]==74 for c in calls))
+        title=calls[-1].args
+        self.assertLessEqual(title[2]+title[4],min(c.args[2] for c in calls[:-1]))
+        self.assertEqual(title[1],"今日Poke榜")
+
+    def test_normal_stats_fit_without_truncation(self):
+        for title, labels in (
+            ("今日Poke总榜", ["被戳总数 81 次", "参与用户 29 人"]),
+            ("今日Poke榜", ["被戳总数 1,545 次", "参与用户 23 人", "群排名 3/27"]),
+            ("历史群聊Poke榜", ["被戳总数 123,456 次", "参与群聊 1,234 群"]),
+        ):
+            with self.subTest(title=title):
+                canvas = Image.new("RGB", (960,148), "white")
+                draw = ImageDraw.Draw(canvas)
+                with patch.object(poke_stats, "_draw_fitted_header_text") as fitted:
+                    poke_stats.draw_rank_header(canvas,(34,32,926,116),title=title,
+                        subtitle="",updated_at=None,colors=rank_backgrounds.LIGHT,stats=labels)
+                for call in fitted.call_args_list:
+                    _,label,x,y,width,size,min_size,color = call.args
+                    bbox=draw.textbbox((0,0),label,font=poke_stats._load_font(min_size,True))
+                    self.assertLessEqual(bbox[2]-bbox[0],width)
+                    self.assertGreaterEqual(x,64)
+                    self.assertLessEqual(x+width,926)
+                self.assertEqual(fitted.call_args_list[-1].args[1],title)
 
     def test_long_header_text_fits_available_width(self):
         canvas = Image.new("RGB", (960, 150), "white")

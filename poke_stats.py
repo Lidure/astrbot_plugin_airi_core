@@ -19,7 +19,7 @@ else:
 
 
 STATS_CUTOFF_HOUR = 4
-RANK_HEADER_HEIGHT = 180
+RANK_HEADER_HEIGHT = 84
 
 
 def stats_day_key(now: datetime | None = None, cutoff_hour: int = STATS_CUTOFF_HOUR) -> str:
@@ -465,6 +465,7 @@ def format_rank_updated_label(updated_at: Any, *, now: datetime | None = None) -
 def _draw_fitted_header_text(
     draw: ImageDraw.ImageDraw, text: str, x: int, y: int,
     max_width: int, size: int, min_size: int, color: str, *, bold: bool = False,
+    center_y: bool = False,
 ) -> None:
     """Fit actual glyph bounds to the reserved text area (rather than character count)."""
     text = str(text).replace("\n", " ").replace("\r", " ")
@@ -479,29 +480,65 @@ def _draw_fitted_header_text(
             text = text[:-1]
             bbox = draw.textbbox((0, 0), text + "…", font=font)
         text += "…"
+    if center_y:
+        y -= (bbox[3] - bbox[1]) // 2
     draw.text((x - bbox[0], y - bbox[1]), text, font=font, fill=color)
 
 
 def draw_rank_header(
     image: Image.Image, box: tuple[int, int, int, int], *,
     title: str, subtitle: str, updated_at: Any, colors: dict | None = None,
+    stats: list[str] | None = None,
 ) -> None:
-    """Shared text-only header for personal and group Poke leaderboards."""
+    """Compact, single-line title shared by personal and group Poke rankings.
+
+    The title already identifies the period and scope. The legacy subtitle
+    and update time remain accepted for API compatibility, but are not drawn.
+    """
     left, top, right, bottom = box
     if colors is None:
-        _rounded_gradient(image, box, "#FFE8F1", "#E5DFFF", 30)
-        title_color, subtitle_color = "#57334E", "#80536D"
+        _rounded_gradient(image, box, "#FFE8F1", "#E5DFFF", 22)
+        title_color = "#57334E"
     else:
-        glass_panel(image, box, 30, colors["header"], colors["border"])
-        title_color, subtitle_color = colors["title"], colors["muted"]
-    x = left + 34
-    text_right = right - 34
+        glass_panel(image, box, 22, colors["header"], colors["border"])
+        title_color = colors["title"]
+    x = left + 30
     draw = ImageDraw.Draw(image)
-    max_width = text_right - x
-    _draw_fitted_header_text(draw, title, x, top + 31, max_width, 42, 27, title_color, bold=True)
-    _draw_fitted_header_text(draw, subtitle, x, top + 88, max_width, 21, 16, subtitle_color)
-    _draw_fitted_header_text(draw, format_rank_updated_label(updated_at), x, top + 128,
-                             max_width, 18, 14, subtitle_color)
+    center = (top + bottom) // 2
+    edge = right - 24
+    # Right-aligned compact chips, with bounded widths and reserved title space.
+    labels = list(stats or [])[:3]
+    if labels:
+        # Reserve the complete title at a legible size; allocate remaining width
+        # according to actual label lengths, not equal-width columns.
+        title_font = _load_font(28, True)
+        title_bbox = draw.textbbox((0, 0), title, font=title_font)
+        budget = max(0, edge - x - (title_bbox[2] - title_bbox[0]) - 20 - 10 * len(labels))
+        for size in range(24, 15, -1):
+            font = _load_font(size, True)
+            widths = [max(96, draw.textbbox((0, 0), label, font=font)[2] -
+                          draw.textbbox((0, 0), label, font=font)[0] + 28) for label in labels]
+            if sum(widths) <= budget:
+                break
+        if sum(widths) > budget:
+            # Exceptional very large counters may need fitting, but normal
+            # statistics retain their complete descriptive labels.
+            widths = [max(56, int(w * budget / sum(widths))) for w in widths]
+        for label, chip_width in reversed(list(zip(labels, widths))):
+            chip_left = edge - chip_width
+            if colors is not None:
+                glass_panel(image, (chip_left, center - 24, edge, center + 24), 17,
+                            colors["row_top"], colors["border"])
+            else:
+                draw.rounded_rectangle((chip_left, center - 24, edge, center + 24),
+                                       radius=17, fill="#FFF5FA")
+            _draw_fitted_header_text(draw, label, chip_left + 14, center,
+                                     chip_width - 28, size, 16, title_color,
+                                     bold=True, center_y=True)
+            edge = chip_left - 10
+    _draw_fitted_header_text(draw, title, x, center,
+                             edge - x - (12 if labels else 6), 36, 24, title_color,
+                             bold=True, center_y=True)
 
 
 def build_rank_footer_stats(summary: dict[str, Any], rank_limit: int) -> list[tuple[str, str]]:
@@ -531,6 +568,19 @@ def build_rank_footer_stats(summary: dict[str, Any], rank_limit: int) -> list[tu
         third,
     ]
 
+def build_rank_header_stats(summary: dict[str, Any], *, group_board: bool = False) -> list[str]:
+    """Retain useful totals; omit redundant period and visible-row count."""
+    total = int(summary.get("total_pokes", 0))
+    if group_board:
+        return [f"被戳总数 {total:,} 次", f"参与群聊 {int(summary.get('total_groups', 0)):,} 群"]
+    labels = [f"被戳总数 {total:,} 次", f"参与用户 {int(summary.get('unique_users', 0)):,} 人"]
+    if not summary.get("is_global_scope"):
+        rank = summary.get("group_total_rank")
+        groups = int(summary.get("group_total_groups", 0))
+        labels.append(f"群排名 {int(rank)}/{groups}" if rank is not None and groups > 0 else "群排名 暂无")
+    return labels
+
+
 def render_poke_rank_image(
     output_path: str | os.PathLike[str],
     *,
@@ -553,9 +603,8 @@ def render_poke_rank_image(
     row_h = 76
     list_h = max(160, 28 + len(entries) * row_h)
     query_h = 86 if target_user_id else 0
-    footer_h = 128
     gap = 20
-    height = top_margin + header_h + gap + list_h + gap + query_h + (gap if query_h else 0) + footer_h + 32
+    height = top_margin + header_h + gap + list_h + (gap + query_h if query_h else 0) + 32
 
     theme, source = choose_rank_background()
     colors = palette(theme)
@@ -565,14 +614,13 @@ def render_poke_rank_image(
     left, right = 34, width - 34
     header_box = (left, top_margin, right, top_margin + header_h)
     draw_rank_header(image, header_box, title=title, subtitle=subtitle,
-                     updated_at=summary.get("updated_at"), colors=colors)
+                     updated_at=summary.get("updated_at"), colors=colors,
+                     stats=build_rank_header_stats(summary))
 
     small_font = _load_font(18, False)
     rank_font = _load_font(21, True)
     body_font = _load_font(25, True)
     count_font = _load_font(27, True)
-    stat_value_font = _load_font(29, True)
-    stat_label_font = _load_font(17, False)
 
     list_top = top_margin + header_h + gap
     glass_panel(image, (left, list_top, right, list_top + list_h), 28, colors["panel"], colors["border"])
@@ -638,17 +686,6 @@ def render_poke_rank_image(
         qb = draw.textbbox((0, 0), query_text, font=body_font)
         x = left + 205 if avatar_paths is not None else right - 30 - (qb[2] - qb[0])
         draw.text((x, current_y + 27), query_text, font=body_font, fill=colors["count"])
-        current_y += query_h + gap
-
-    glass_panel(image, (left, current_y, right, current_y + footer_h), 26, colors["panel"], colors["border"])
-    stats = build_rank_footer_stats(summary, rank_limit)
-    col_w = (right - left - 44) // 3
-    for i, (label, value_text) in enumerate(stats):
-        x = left + 22 + i * col_w
-        if i:
-            draw.line((x - 12, current_y + 26, x - 12, current_y + footer_h - 26), fill=colors["divide"], width=2)
-        draw.text((x + 12, current_y + 27), label, font=stat_label_font, fill=colors["muted"])
-        draw.text((x + 12, current_y + 60), value_text, font=stat_value_font, fill=colors["stat"])
 
     temp_output = output.with_name(output.stem + ".tmp" + output.suffix)
     image.save(temp_output, format="PNG", optimize=True)

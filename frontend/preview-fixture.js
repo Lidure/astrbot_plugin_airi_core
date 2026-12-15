@@ -35,8 +35,9 @@
       mention_tool_enabled:true, mute_tool_enabled:false,
       mute_duration_min:1, mute_duration_max:10, welcome_enabled:false,
       welcome_message:"你好！", welcome_images:[], auto_accept_friend_request:false, friend_welcome_enabled:false,
-      request_approval_enabled:false, request_approval_qq:"",
-      poke_stats_enabled:true, poke_rank_max_limit:100,
+      request_approval_enabled:false, request_approval_qq:"", auto_accept_group_invite:false,
+      group_guard_auto_blacklist:true,group_guard_reject_reentry:true,group_guard_notify_admin:true,
+      poke_stats_enabled:true, poke_rank_max_limit:100,poke_background_source:"gallery",poke_background_light_opacity:59,poke_background_dark_opacity:59,poke_background_light_category:"AI绘图亮",poke_background_dark_category:"AI绘图暗",poke_background_day_start:"06:00",poke_background_night_start:"18:00",poke_background_fallback:true,poke_background_avoid_repeat:true,
       qzone_auto_like_enabled:true, qzone_poll_interval_sec:300,
       qzone_max_likes_per_cycle:3, qzone_dry_run:false, qzone_owner_qq:"",
       qzone_friend_batch_size:8, qzone_feed_count:30,
@@ -52,6 +53,7 @@
       seen_count:1286,pending_count:8,initialized_count:2,liked:1,failed:0,
       dry_count:0,last_scan:"2026-11-27 18:00:00",last_error:"",suspended_seconds:0},
     poke_ranks:ranks,
+    group_blacklist:{available:true,groups:[{group_id:"1122334455",profile_count:1}]},
     pending_requests:[{request_id:"A001",kind:"friend",user_id:"12345678901",
       nickname:"樱花同学",comment:"<img src=x onerror=alert(1)>",
       created_at:"2026-11-27 18:00:00"}]
@@ -130,7 +132,7 @@
           milestones.rules=milestones.rules.filter(row=>row.id!==body.id); break;
         case "console/settings":
           for(const key of ["mute_tool_enabled","welcome_enabled","auto_accept_friend_request",
-              "friend_welcome_enabled","request_approval_enabled","qzone_auto_like_enabled"])
+              "friend_welcome_enabled","request_approval_enabled","qzone_auto_like_enabled","auto_accept_group_invite","group_guard_auto_blacklist","group_guard_reject_reentry","group_guard_notify_admin"])
             rejectUnconfirmed(!(body.settings[key]===true&&state.settings[key]!==true)
               ||body.confirm_side_effects===true);
           Object.assign(state.settings,body.settings);
@@ -139,6 +141,13 @@
           state.qzone.enabled=state.settings.qzone_auto_like_enabled;
           state.qzone.dry_run=state.settings.qzone_dry_run;
           return copy(state);
+        case "console/groups/unblock":
+          rejectUnconfirmed(body.confirm===true);
+          state.group_blacklist.groups=state.group_blacklist.groups.filter(r=>r.group_id!==body.group_id);
+          return {status:"ok",removed:1,state:copy(state)};
+        case "console/requests/profile":
+          if (!state.pending_requests.some(r=>r.request_id===body.request_id&&r.kind==="group_invite")) throw Error("未找到群邀请");
+          return {status:"ok",state:copy(state)};
         case "console/requests/review":
           rejectUnconfirmed(body.confirm===true);
           state.pending_requests=state.pending_requests.filter(r=>r.request_id!==body.request_id);

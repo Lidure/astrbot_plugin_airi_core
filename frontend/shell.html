@@ -9,7 +9,17 @@
       </div>
       <div class="overview-grid" style="margin-top:15px">
         <section class="panel"><div class="panel-head"><div><h3><i data-icon="Activity"></i>功能状态</h3><p>显示当前运行实例的实际状态</p></div></div><div class="feature-list" id="feature-list"><div class="empty">正在读取…</div></div></section>
-        <section class="panel"><div class="panel-head"><div><h3><i data-icon="Inbox"></i>待处理请求</h3><p>好友申请与群邀请人工审批队列</p></div><button class="btn small" type="button" data-view-jump="requests">查看</button></div><div id="request-summary" class="empty">正在读取…</div><div class="quick-area"><div class="quick-divider"></div><div class="panel-head"><div><h3><i data-icon="SlidersHorizontal"></i>快捷入口</h3><p>直接进入常用管理功能</p></div></div><div class="quick-list"><button class="quick-link" type="button" data-view-jump="poke"><span class="quick-icon pink"><i data-icon="Hand"></i></span><span><strong>里程碑互动</strong><small>自定义戳一戳回复</small></span><i data-icon="ChevronRight"></i></button><button class="quick-link" type="button" data-view-jump="qzone"><span class="quick-icon violet"><i data-icon="Heart"></i></span><span><strong>QQ 空间</strong><small>自动点赞与扫描状态</small></span><i data-icon="ChevronRight"></i></button><button class="quick-link" type="button" data-view-jump="moderation"><span class="quick-icon green"><i data-icon="ShieldCheck"></i></span><span><strong>群管理</strong><small>权限与欢迎设置</small></span><i data-icon="ChevronRight"></i></button></div></div></section>
+        <form class="panel settings-form" data-section="group_guard">
+        <div class="panel-head"><div><h3><i data-icon="ShieldCheck"></i>群聊保护</h3><p>与 AstrBot 原生黑名单联动，无需单独维护。</p></div></div>
+        <div class="check-grid">
+          <label class="check"><input type="checkbox" data-key="group_guard_auto_blacklist"><span><strong>被踢自动拉黑</strong><small>仅在 Bot 本人被踢出群聊时触发，主动退群不拉黑。</small></span></label>
+          <label class="check"><input type="checkbox" data-key="group_guard_reject_reentry"><span><strong>拒绝黑名单群再次入群</strong><small>拒绝邀请；若被直接拉入则自动退群。</small></span></label>
+          <label class="check"><input type="checkbox" data-key="group_guard_notify_admin"><span><strong>自动拉黑后通知管理员</strong><small>向 AstrBot 配置的 QQ 管理员发送私聊通知。</small></span></label>
+        </div>
+        <div class="form-foot"><span class="help">保存后立即生效，原生黑名单始终优先。</span><button class="btn primary" type="submit" disabled>保存群聊保护</button></div>
+      </form>
+      <section class="panel"><div class="panel-head"><div><h3><i data-icon="ShieldBan"></i>原生群黑名单</h3><p>汇总当前 AstrBot 配置文件中的群号及群会话条目；解除会移除相关配置中的对应群条目，不会主动加群。</p></div><span class="pill" id="group-blacklist-count">—</span></div><div id="group-blacklist-table" class="table-wrap"><div class="empty">正在读取…</div></div></section>
+      <section class="panel"><div class="panel-head"><div><h3><i data-icon="Inbox"></i>待处理请求</h3><p>好友申请与群邀请人工审批队列</p></div><button class="btn small" type="button" data-view-jump="requests">查看</button></div><div id="request-summary" class="empty">正在读取…</div><div class="quick-area"><div class="quick-divider"></div><div class="panel-head"><div><h3><i data-icon="SlidersHorizontal"></i>快捷入口</h3><p>直接进入常用管理功能</p></div></div><div class="quick-list"><button class="quick-link" type="button" data-view-jump="poke"><span class="quick-icon pink"><i data-icon="Hand"></i></span><span><strong>里程碑互动</strong><small>自定义戳一戳回复</small></span><i data-icon="ChevronRight"></i></button><button class="quick-link" type="button" data-view-jump="qzone"><span class="quick-icon violet"><i data-icon="Heart"></i></span><span><strong>QQ 空间</strong><small>自动点赞与扫描状态</small></span><i data-icon="ChevronRight"></i></button><button class="quick-link" type="button" data-view-jump="moderation"><span class="quick-icon green"><i data-icon="ShieldCheck"></i></span><span><strong>群管理</strong><small>权限与欢迎设置</small></span><i data-icon="ChevronRight"></i></button></div></div></section>
       </div>
       <div class="notice">提示：配置修改会即时应用到插件运行实例。LLM 工具开关会同步注册/停用工具；QQ 空间扫描参数会在下一轮任务中生效。对外发送、禁言、自动同意及真实点赞等操作均需要二次确认。</div>
     </section>
@@ -89,16 +99,20 @@
     <section class="view" id="view-requests">
       <form class="panel settings-form" data-section="request_settings">
         <div class="panel-head"><div><h3><i data-icon="SlidersHorizontal"></i>申请处理策略</h3><p>配置自动处理和人工通知。</p></div></div>
-        <div class="notice warning">自动同意好友申请会直接通过新好友请求；人工审批会向指定 QQ 发送私聊通知。两项功能可以按需组合，但自动同意优先处理好友申请。</div>
+        <div class="notice warning">自动同意好友申请会直接通过新好友请求；人工审批会向指定 QQ 发送私聊通知。自动同意优先于人工审批，群黑名单优先于自动同意。</div>
         <div class="check-grid">
           <label class="check"><input type="checkbox" data-key="auto_accept_friend_request"><span><strong>自动同意好友申请</strong><small>仅支持 OneBot / aiocqhttp 好友申请事件。</small></span></label>
+          <label class="check"><input type="checkbox" data-key="auto_accept_group_invite"><span><strong>自动同意群邀请</strong><small>包括 SnowLuma 私聊邀请卡片；黑名单优先。</small></span></label>
           <label class="check"><input type="checkbox" data-key="friend_welcome_enabled"><span><strong>首次新好友自动发送帮助</strong><small>成功添加后发送一次 /help（文字及图片），跨重启去重，不补发旧好友。</small></span></label>
           <label class="check"><input type="checkbox" data-key="request_approval_enabled"><span><strong>启用好友 / 群邀请人工审批</strong><small>将待审批请求通知给指定 QQ。</small></span></label>
         </div>
         <div class="field" style="margin-top:15px"><label for="approval-qq">审批管理员 QQ</label><input id="approval-qq" type="text" inputmode="numeric" data-key="request_approval_qq" placeholder="输入 QQ 号"><small>接收通知并可使用 /同意申请 A001、/拒绝申请 A001 执行审批；WebUI 审批由已登录的 AstrBot 管理员执行。</small></div>
         <div class="form-foot"><span class="help">申请策略保存后立即生效。</span><button class="btn primary" type="submit" disabled>保存申请设置</button></div>
       </form>
-      <section class="panel"><div class="panel-head"><div><h3><i data-icon="Inbox"></i>待处理请求</h3><p>最多显示最近 50 条；可在这里同意或拒绝申请，审批操作仍执行现有 OneBot 校验。</p></div><span class="pill" id="request-count">—</span></div><div id="requests-table" class="table-wrap"><div class="empty">暂无待处理请求。</div></div></section>
+      <section class="panel"><div class="panel-head"><div><h3><i data-icon="Inbox"></i>待处理请求</h3><p>最多显示最近 50 条未处理请求（含私聊邀请卡片）。显示群头像、简介、公告备注及群成员数，可刷新群资料；历史邀请可能已失效，审批结果以 QQ 返回为准。</p></div><span class="pill" id="request-count">—</span></div><div id="requests-table" class="table-wrap"><div class="empty">暂无待处理请求。</div></div></section>
+      <section class="panel"><div class="panel-head"><div><h3><i data-icon="History"></i>群邀请处理历史</h3><p>已处理的群邀请保留群资料与处理结果；接口同意不等于已入群。失败记录仍可在待处理请求中核查。显示最近 100 条，最多保留 1000 条。</p></div><span class="pill" id="invite-history-count">—</span></div>
+      <div class="field"><label for="invite-history-filter">筛选结果</label><select id="invite-history-filter"><option value="all">全部</option><option value="joined">已确认入群</option><option value="approved">已提交同意</option><option value="rejected">已拒绝</option><option value="uncertain">结果待核实</option><option value="unknown">历史结果未知</option></select></div>
+      <div id="invite-history-table" class="table-wrap"><div class="empty">暂无群邀请处理历史。</div></div></section>
     </section>
 
     <section class="view" id="view-poke">
@@ -120,6 +134,20 @@
           <div class="stats-fields">
             <div class="check-grid"><label class="check"><input type="checkbox" data-key="poke_stats_enabled"><span><strong>启用 Poke 统计排行榜</strong><small>关闭后不再记录新戳一戳数据。</small></span></label></div>
             <div class="field" style="max-width:320px;margin-top:14px"><label for="poke-limit">排行榜人数上限</label><input id="poke-limit" type="number" min="10" max="100" data-key="poke_rank_max_limit" required><small>范围 10–100 人。</small></div>
+            <section class="field" style="margin-top:20px;border-top:1px solid var(--line);padding-top:16px">
+              <h3 style="font-size:15px;font-weight:650;margin:0 0 12px">Poke 背景管理</h3>
+              <div class="form-grid">
+                <div class="field full"><label for="poke-bg-source">背景来源</label><select id="poke-bg-source" data-key="poke_background_source"><option value="gallery">画廊分类 · 自动更新</option><option value="builtin">插件内置背景</option></select><small>上传至所选分类后即自动参与轮换，无需重启。</small></div>
+                <div class="field"><label for="poke-bg-light">亮色背景分类</label><input id="poke-bg-light" data-key="poke_background_light_category" list="poke-bg-categories" maxlength="100" required><small>支持选择或输入画廊分类。</small></div>
+                <div class="field"><label for="poke-bg-dark">暗色背景分类</label><input id="poke-bg-dark" data-key="poke_background_dark_category" list="poke-bg-categories" maxlength="100" required></div>
+                <div class="field"><label for="poke-bg-light-opacity">亮色遮罩浓度（%）</label><input id="poke-bg-light-opacity" type="number" min="40" max="90" step="1" data-key="poke_background_light_opacity" required><small>默认 59；数值越低，背景越清晰。</small></div>
+                <div class="field"><label for="poke-bg-dark-opacity">暗色遮罩浓度（%）</label><input id="poke-bg-dark-opacity" type="number" min="40" max="90" step="1" data-key="poke_background_dark_opacity" required><small>默认 59；低浓度可能影响文字辨识度。</small></div>
+                <datalist id="poke-bg-categories"></datalist>
+                <div class="field"><label for="poke-bg-day">亮色开始（北京时间）</label><input id="poke-bg-day" type="time" data-key="poke_background_day_start" required></div>
+                <div class="field"><label for="poke-bg-night">暗色开始（北京时间）</label><input id="poke-bg-night" type="time" data-key="poke_background_night_start" required></div>
+              </div>
+              <div class="check-grid" style="margin-top:14px"><label class="check"><input type="checkbox" data-key="poke_background_avoid_repeat"><span><strong>随机轮换避免重复</strong><small>同一昼夜分类独立轮换。</small></span></label><label class="check"><input type="checkbox" data-key="poke_background_fallback"><span><strong>内置背景兜底</strong><small>分类为空或图片无法读取时使用内置背景。</small></span></label></div>
+            </section>
           </div>
           <div class="daily-art daily-notes stats-art" aria-hidden="true"></div>
         </div>

@@ -139,3 +139,39 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}bu
   .page-intro>.title{max-width:54%}
   .page-intro-art{display:block}
 }
+
+.invite-list{display:grid;gap:14px;min-width:0}
+.invite-card{border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px;min-width:0}
+.invite-head{display:flex;align-items:flex-start;gap:12px;min-width:0;flex-wrap:wrap}
+.invite-avatar{width:60px;height:60px;border-radius:15px;overflow:hidden;background:#d783a626;display:grid;place-items:center;font-weight:700;font-size:22px;flex:none}
+.invite-avatar img{width:100%;height:100%;object-fit:cover}
+.invite-identity{flex:1;min-width:130px;overflow-wrap:anywhere}
+.invite-identity h4{font-size:16px;font-weight:700;line-height:1.45;margin:3px 0}
+.invite-kicker,.invite-meta{font-size:12px;opacity:.76;overflow-wrap:anywhere}
+.invite-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.invite-fact{border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:4px;overflow-wrap:anywhere;min-width:0}
+.invite-fact small{font-size:12px;opacity:.76}.invite-fact strong{font-size:13px}
+.invite-description{display:grid;gap:5px;min-width:0;font-size:13px}
+.invite-copy{white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;line-height:1.65;font-size:13px;opacity:.9}
+.invite-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.invite-foot .actions{display:flex;gap:6px;flex-wrap:wrap}
+
+/* Compact disclosure for both pending invitations and read-only history. */
+.invite-list{gap:9px}
+.invite-disclosure{padding:0;display:block;overflow:hidden}
+.invite-disclosure>summary{list-style:none;cursor:pointer;align-items:center;flex-wrap:nowrap;padding:12px 14px;gap:10px;outline-offset:-3px}
+.invite-disclosure>summary::-webkit-details-marker{display:none}
+.invite-disclosure>summary::marker{content:""}
+.invite-disclosure>summary:hover{background:#d783a60d}
+.invite-disclosure>summary:focus-visible{outline:2px solid #d783a6}
+.invite-disclosure .invite-avatar{width:46px;height:46px;border-radius:12px;font-size:18px}
+.invite-disclosure .invite-identity{min-width:0}
+.invite-disclosure .invite-identity h4{font-size:15px;margin:2px 0}
+.invite-summary-aside{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex:none;max-width:38%;min-width:0}
+.invite-summary-aside .pill{white-space:normal;overflow-wrap:anywhere;text-align:center}
+.invite-chevron{display:block;width:8px;height:8px;border-right:1.7px solid currentColor;border-bottom:1.7px solid currentColor;transform:rotate(45deg);opacity:.7;flex:none;margin:0 3px 4px 0;transition:transform .16s ease}
+.invite-disclosure[open] .invite-chevron{transform:rotate(225deg);margin-top:7px}
+.invite-detail{padding:14px;border-top:1px solid var(--line);display:grid;gap:12px;min-width:0}
+.invite-disclosure:not([open])>.invite-detail{display:none}
+@media(max-width:480px){.invite-disclosure>summary{padding:10px;gap:8px}.invite-disclosure .invite-avatar{width:38px;height:38px}.invite-summary-aside{gap:6px;max-width:35%}.invite-summary-aside .pill{font-size:11px;padding:4px 6px}.invite-detail{padding:10px}}
+@media(prefers-reduced-motion:reduce){.invite-chevron{transition:none}}

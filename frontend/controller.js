@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const ROUTES = {
     state: "console/state", pokeRanks: "console/poke-ranks", settings: "console/settings",
-    requestReview: "console/requests/review", scan: "console/qzone/scan",
+    requestReview: "console/requests/review", requestProfile: "console/requests/profile", unblockGroup: "console/groups/unblock", scan: "console/qzone/scan",
     milestones: "poke-milestones/state", milestoneSettings: "poke-milestones/settings",
     saveRule: "poke-milestones/rules/save", toggleRule: "poke-milestones/rules/toggle",
     deleteRule: "poke-milestones/rules/delete"
@@ -205,8 +205,13 @@
     }
     syncMilestoneEditor();
     $("milestone-cancel").disabled = $("milestone-close").disabled = busy;
+    for (const button of $("group-blacklist-table").querySelectorAll("button")) {
+      button.disabled = busy || !consoleAvailable() || state?.group_blacklist?.available !== true;
+    }
     for (const button of $("requests-table").querySelectorAll("button")) {
-      button.disabled = busy || !consoleAvailable() || state.runtime.onebot_client_available !== true;
+      const row = state?.pending_requests?.find(r => r.request_id === button.dataset.requestApprove);
+      const blocked = row && state?.group_blacklist?.groups?.some(g => g.group_id === row.group_id);
+      button.disabled = busy || !consoleAvailable() || state.runtime.onebot_client_available !== true || !!blocked;
     }
     $("qzone-scan").disabled = busy || !scanAvailable();
     $("qzone-scan-hint").textContent = !stateFresh ? "运行状态不可用，请刷新。" :
@@ -342,6 +347,13 @@
   // Preserve unsaved fields across refreshes and across writes in other
   // modules. Reconcile the saved form to the server's canonical values.
   function fillSettings(savedForm) {
+    const categoryList = document.getElementById("poke-bg-categories");
+    if (categoryList) {
+      const categories = Array.isArray(state.gallery_categories) ? state.gallery_categories : [];
+      categoryList.replaceChildren(...categories.filter(v => typeof v === "string").map(v => {
+        const opt = document.createElement("option"); opt.value = v; return opt;
+      }));
+    }
     for (const form of forms) {
       const draft = form === savedForm ? {} : formChanges(form);
       const base = {};
@@ -359,7 +371,7 @@
   }
   function needsConfirmation(updates) {
     const current = state.settings;
-    for (const key of ["auto_accept_friend_request", "friend_welcome_enabled", "request_approval_enabled", "welcome_enabled", "mute_tool_enabled", "qzone_auto_like_enabled"]) {
+    for (const key of ["auto_accept_friend_request", "auto_accept_group_invite", "group_guard_auto_blacklist", "group_guard_reject_reentry", "group_guard_notify_admin", "friend_welcome_enabled", "request_approval_enabled", "welcome_enabled", "mute_tool_enabled", "qzone_auto_like_enabled"]) {
       if (updates[key] === true && current[key] !== true) return true;
     }
     const enabled = updates.qzone_auto_like_enabled ?? current.qzone_auto_like_enabled;
@@ -442,6 +454,8 @@
       ["LLM 禁言工具", state.settings.mute_tool_enabled],
       ["入群欢迎", state.settings.welcome_enabled],
       ["好友申请自动同意", state.settings.auto_accept_friend_request],
+      ["群邀请自动同意", state.settings.auto_accept_group_invite],
+      ["被踢自动拉黑", state.settings.group_guard_auto_blacklist],
       ["新好友自动帮助", state.settings.friend_welcome_enabled],
       ["Poke 统计", state.settings.poke_stats_enabled],
       ["QQ 空间自动扫描", q.enabled]
@@ -455,25 +469,151 @@
     }
     $("request-summary").textContent = pending.length ? "当前有 " + pending.length + " 条请求等待审批。" : "暂无待处理请求。";
   }
-  function renderRequests() {
-    const rows = state?.pending_requests || [];
-    $("request-count").textContent = rows.length + " 条";
-    table($("requests-table"), ["编号", "类型", "申请人", "群聊", "验证信息", "时间", "操作"], rows.map(r => {
-      const actions = el("div", undefined, "actions");
-      const yes = el("button", "同意", "btn small"), no = el("button", "拒绝", "btn small danger");
+  function renderGroupBlacklist() {
+    const snapshot = state?.group_blacklist;
+    const available = snapshot?.available === true && Array.isArray(snapshot.groups);
+    const rows = available ? snapshot.groups : [];
+    $("group-blacklist-count").textContent = available ? rows.length + " 个群" : "不可用";
+    table($("group-blacklist-table"), ["群号", "涉及配置数", "操作"], rows.map(row => {
+      const button = el("button", "解除拉黑", "btn small");
+      button.type = "button";
+      button.dataset.unblockGroup = row.group_id;
+      return [row.group_id, row.profile_count, button];
+    }), available ? "暂无黑名单群聊。" : "原生黑名单暂不可用，请刷新状态。");
+  }
+  $("group-blacklist-table").addEventListener("click", async event => {
+    const button = event.target.closest("button[data-unblock-group]");
+    if (!button || busy || !consoleAvailable() || state?.group_blacklist?.available !== true) return;
+    const group = button.dataset.unblockGroup;
+    await runAction(async () => {
+      try {
+        if (!await askConfirmation("解除群 " + group + " 的拉黑", "将从相关 AstrBot 原生配置中移除该群条目。此操作不会主动入群，确定继续吗？")) return;
+        const result = unwrap(await bridge.apiPost(ROUTES.unblockGroup, {group_id: group, confirm: true}));
+        if (result?.status !== "ok") throw Error("解除响应格式不正确");
+        const next = validateState(result.state);
+        if (!next.group_blacklist?.available || next.group_blacklist.groups.some(row => row.group_id === group)) throw Error("解除结果尚未确认，请刷新核查");
+        applyState(next);
+        notify("已解除群 " + group + " 的拉黑。");
+      } catch (e) { notify("解除失败：" + errorText(e), true); }
+    });
+  });
+
+  const expandedInviteCards = new Set();
+  function renderRequests(history = false) {
+    const allRows = history ? (state?.invite_history || []) : (state?.pending_requests || []);
+    const filter = history ? $("invite-history-filter").value : "all";
+    const rows = filter === "all" ? allRows : allRows.filter(r=>r.outcome===filter);
+    const panel = $(history ? "invite-history-table" : "requests-table");
+    $(history ? "invite-history-count" : "request-count").textContent = history ?
+      (state?.invite_history_count ?? allRows.length) + " 条" : rows.length + " 条";
+    if (!rows.length) {
+      panel.replaceChildren(el("div", history ? "暂无符合条件的群邀请处理历史。" : "暂无待处理请求。", "empty"));
+      return;
+    }
+    const list = el("div", undefined, "invite-list");
+    for (const r of rows) {
+      const isGroup = r.kind === "group_invite";
+      const p = r.group_profile || {};
+      const card = el("details", undefined, "invite-card invite-disclosure");
+      const key = (history ? "history:" : "pending:") + r.request_id;
+      card.open = expandedInviteCards.has(key);
+      card.addEventListener("toggle", () => {
+        if (!card.isConnected) return;
+        if (card.open) expandedInviteCards.add(key);
+        else expandedInviteCards.delete(key);
+      });
+      const head = el("summary", undefined, "invite-head");
+      const detail = el("div", undefined, "invite-detail");
+      const avatar = el("div", isGroup ? "群" : "友", "invite-avatar");
+      if (isGroup && typeof p.avatar === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.avatar)) {
+        const img = el("img");
+        img.src = p.avatar;
+        img.alt = "群头像";
+        img.addEventListener("error", () => { avatar.replaceChildren(document.createTextNode("群")); }, {once:true});
+        avatar.replaceChildren(img);
+      }
+      const info = el("div", undefined, "invite-identity");
+      const kind = isGroup ? (["snowluma_card","private_card"].includes(r.source) ? "私聊邀请卡片" : "群邀请") : "好友申请";
+      const status = history ? ({joined:"已确认入群",approved:"已提交同意",rejected:"已拒绝",uncertain:"处理结果待核实",unknown:"历史结果未知"}[r.outcome] || "结果未知") : ({historical:"历史邀请 · 有效性待确认",uncertain:"自动处理结果待核实",blocked:"黑名单群 · 禁止同意"}[r.status] || "待处理");
+      info.append(el("div", kind + " · " + r.request_id, "invite-kicker"),
+        el("h4", isGroup ? (p.name || r.group_name || "未知群聊") : (r.nickname || "未知昵称")),
+        el("div", isGroup ? "群号 " + (r.group_id || "—") : "QQ " + (r.user_id || "—"), "invite-meta"));
+      const shortMeta = [];
+      if (isGroup && Number.isInteger(p.member_count)) {
+        shortMeta.push(p.member_count + (Number.isInteger(p.max_member_count) ? "/" + p.max_member_count : "") + " 人");
+      }
+      if (r.created_at) shortMeta.push(r.created_at);
+      if (shortMeta.length) info.append(el("div", shortMeta.join(" · "), "invite-meta"));
+      const aside = el("div",undefined,"invite-summary-aside");
+      aside.append(el("span",status,"pill"),el("span",undefined,"invite-chevron"));
+      head.append(avatar, info, aside);
+      card.append(head);
+      if (isGroup && p.name && r.group_name && p.name !== r.group_name) {
+        detail.append(el("div", "邀请时群名：" + r.group_name, "invite-meta"));
+      }
+      if (isGroup) {
+        const facts = el("div", undefined, "invite-facts");
+        const count = Number.isInteger(p.member_count) ? String(p.member_count) : "未知";
+        const capacity = Number.isInteger(p.max_member_count) ? String(p.max_member_count) : "未知";
+        const created = Number.isInteger(p.created_timestamp) && p.created_timestamp > 0 ?
+          new Date(p.created_timestamp * 1000).toLocaleDateString("zh-CN", {timeZone:"Asia/Shanghai"}) : "未知";
+        for (const [label,value] of [["群成员 / 容量",count + " / " + capacity],["建群日期",created],["邀请人",(r.nickname || "未知") + "（" + (r.user_id || "—") + "）"]]) {
+          const block = el("div",undefined,"invite-fact");
+          block.append(el("small",label),el("strong",value));
+          facts.append(block);
+        }
+        detail.append(facts);
+        for (const [label,value] of [["群简介",p.description],["群公告备注",p.memo]]) {
+          const section = el("div", undefined, "invite-description");
+          section.append(el("strong", label),el("div",typeof value === "string" && value.trim() ? value : "QQ 未返回此项", "invite-copy"));
+          detail.append(section);
+        }
+        detail.append(el("div",p.updated_at ? "群资料读取时间：" + p.updated_at : (history ? "暂无历史群资料。" : "暂无群资料，可点击刷新。"),"invite-meta"));
+      }
+      if (r.comment && r.comment !== "无") detail.append(el("div","验证信息："+r.comment,"invite-copy"));
+      const foot = el("div",undefined,"invite-foot");
+      const actions = el("div",undefined,"actions");
+      if (isGroup && !history) {
+        const refresh = el("button","刷新群资料","btn small");
+        refresh.type = "button";
+        refresh.dataset.requestProfile = r.request_id;
+        actions.append(refresh);
+      }
+      if (!history) {
+      const yes = el("button","同意","btn small primary"), no = el("button","拒绝","btn small danger");
       yes.type = no.type = "button";
       yes.dataset.requestApprove = r.request_id;
       no.dataset.requestReject = r.request_id;
-      actions.append(yes, no);
-      return [r.request_id, r.kind === "friend" ? "好友申请" : "群邀请",
-        (r.nickname || "未知") + "（" + (r.user_id || "—") + "）",
-        r.group_id ? (r.group_name || "群") + "（" + r.group_id + "）" : "—",
-        r.comment || "无", r.created_at || "—", actions];
-    }), "暂无待处理请求。");
+      actions.append(yes,no);
+      }
+      foot.append(el("span","邀请时间：" + (r.created_at || "—"),"invite-meta"));
+      if (history) {
+        const method=({auto:"自动处理",web:"WebUI 人工审批",chat:"QQ 命令审批",join_notice:"入群事件确认",recovered:"历史补录 · 处理方式未知"}[r.method] || "处理方式未知");
+        foot.append(el("span",method + " · 处理时间：" + (r.processed_at || "未知"),"invite-meta"));
+        if(r.joined_at) foot.append(el("span","入群确认时间："+r.joined_at,"invite-meta"));
+      } else foot.append(actions);
+      detail.append(foot);
+      card.append(detail);
+      list.append(card);
+    }
+    panel.replaceChildren(list);
   }
+  $("invite-history-filter").addEventListener("change",()=>renderRequests(true));
   $("requests-table").addEventListener("click", async event => {
     const button = event.target.closest("button");
     if (!button || busy || !consoleAvailable() || state.runtime.onebot_client_available !== true) return;
+    const profileId = button.dataset.requestProfile;
+    if (profileId) {
+      await runAction(async () => {
+        try {
+          const result = unwrap(await bridge.apiPost(ROUTES.requestProfile, {request_id: profileId}));
+          if (result?.status !== "ok") throw Error("群资料响应格式不正确");
+          applyState(validateState(result.state));
+          notify("群资料已更新。");
+        } catch(e) { notify("刷新群资料失败：" + errorText(e) + "。原有资料仍保留。",true); }
+      });
+      return;
+    }
     const approveId = button.dataset.requestApprove, rejectId = button.dataset.requestReject;
     const id = approveId || rejectId, approve = !!approveId;
     if (!id) return;
@@ -800,6 +940,8 @@
     fillSettings(savedForm);
     renderOverview();
     renderRequests();
+    renderRequests(true);
+    renderGroupBlacklist();
     renderQzone();
     renderPokeRanks();
     setPluginStatus("插件已加载 · 控制中心在线", "ready");

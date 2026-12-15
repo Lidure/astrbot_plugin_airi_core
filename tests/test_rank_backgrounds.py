@@ -1,11 +1,11 @@
-"""Regression tests for the 45 reusable offline leaderboard skins."""
+"""Regression tests for the 49 reusable offline leaderboard skins."""
 from datetime import datetime, timedelta, timezone
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageColor
 
 import rank_backgrounds as bg
 import poke_stats
@@ -20,12 +20,12 @@ class NoNetworkCache:
 
 class BackgroundTests(unittest.TestCase):
     def test_full_pool_has_text_free_portrait_assets(self):
-        self.assertEqual(len(bg.RANK_THEMES), 45)
-        self.assertEqual(len({t.name for t in bg.RANK_THEMES}), 45)
-        self.assertEqual(sum(t.dark for t in bg.RANK_THEMES), 25)
-        self.assertEqual(sum(not t.dark for t in bg.RANK_THEMES), 20)
+        self.assertEqual(len(bg.RANK_THEMES), 49)
+        self.assertEqual(len({t.name for t in bg.RANK_THEMES}), 49)
+        self.assertEqual(sum(t.dark for t in bg.RANK_THEMES), 26)
+        self.assertEqual(sum(not t.dark for t in bg.RANK_THEMES), 23)
         assets = {t.asset for t in bg.RANK_THEMES}
-        self.assertEqual(len(assets), 44)
+        self.assertEqual(len(assets), 48)
         self.assertEqual({p.stem for p in bg.ASSET_DIR.glob("*.webp")}, assets)
         self.assertNotIn("light-seaside", assets)
         self.assertNotIn("dark-street", assets)
@@ -41,6 +41,16 @@ class BackgroundTests(unittest.TestCase):
                 self.assertEqual(themes[name].dark, dark)
                 with Image.open(bg.ASSET_DIR / (name + ".webp")) as img:
                     self.assertEqual(img.size, (1086, 1448))
+        latest = {
+            "light-retro-seaside-20261209": (False, (941, 1672)),
+            "light-retro-catmaid-20261209": (False, (1086, 1448)),
+            "light-retro-sakura-rooftop-20261209": (False, (941, 1672)),
+            "dark-retro-moon-rooftop-20261209": (True, (941, 1672)),
+        }
+        for name, (dark, size) in latest.items():
+            self.assertEqual(themes[name].dark, dark)
+            with Image.open(bg.ASSET_DIR / (name + ".webp")) as img:
+                self.assertEqual(img.size, size)
         for theme in bg.RANK_THEMES:
             with self.subTest(theme=theme.name):
                 with Image.open(bg.ASSET_DIR / (theme.asset + ".webp")) as img:
@@ -147,4 +157,21 @@ class BackgroundTests(unittest.TestCase):
                             with Image.open(path) as img:
                                 img.load()
                                 self.assertEqual(img.width, 960)
-                                self.assertGreater(img.height, 500)
+                                self.assertGreaterEqual(img.height, 328)
+
+    def test_translucent_rows_retain_worst_case_text_contrast(self):
+        def luminance(rgb):
+            channels = [v / 255 for v in rgb]
+            linear = [v / 12.92 if v <= .04045 else ((v+.055)/1.055)**2.4 for v in channels]
+            return sum(v*w for v,w in zip(linear,(.2126,.7152,.0722)))
+        for dark, colors in ((False,bg.LIGHT),(True,bg.DARK)):
+            for row in ("row","row_top"):
+                with self.subTest(dark=dark,row=row):
+                    image = Image.new("RGB",(80,80),"white" if dark else "black")
+                    bg.glass_panel(image,(0,0,79,79),0,colors["panel"])
+                    bg.glass_panel(image,(1,1,78,78),0,colors[row])
+                    background = luminance(image.getpixel((30,30)))
+                    for text in ("name","count"):
+                        foreground=luminance(ImageColor.getrgb(colors[text]))
+                        low,high=sorted((background,foreground))
+                        self.assertGreaterEqual((high+.05)/(low+.05),4.5)

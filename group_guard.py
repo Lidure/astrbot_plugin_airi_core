@@ -14,11 +14,16 @@ def qq(value):
 
 
 class GroupGuard:
-    def __init__(self, manager, settings, logger, auto_accept_invites=lambda: False):
+    def __init__(self, manager, settings, logger, auto_accept_invites=lambda: False, pending_invite=None, resolved_invite=None, invite_history=None, known_invite=None):
         self.manager, self.settings, self.logger = manager, settings, logger
         self.auto_accept_invites = auto_accept_invites
+        self.pending_invite = pending_invite
+        self.resolved_invite = resolved_invite
+        self.invite_history = invite_history
+        self.known_invite = known_invite
         self._invite_results = OrderedDict()
         self._invite_inflight = set()
+        self._join_seen = set()
 
     def enabled(self, key):
         return self.settings().get(key, True) is True
@@ -47,6 +52,46 @@ class GroupGuard:
                 if not platform and entry.endswith(f":GroupMessage:{group}"):
                     return True
         return False
+
+    @staticmethod
+    def group_from_entry(entry):
+        value = str(entry).strip()
+        if qq(value):
+            return value
+        parts = value.split(":")
+        if len(parts) == 3 and parts[0] and parts[1] == "GroupMessage":
+            return qq(parts[2])
+        return ""
+
+    def blacklist_snapshot(self):
+        groups = {}
+        for profile_id, profile in self.manager.confs.items():
+            for entry in self.entries(profile):
+                group = self.group_from_entry(entry)
+                if group:
+                    groups.setdefault(group, set()).add(str(profile_id))
+        return [{"group_id": group, "profile_count": len(profiles)}
+                for group, profiles in sorted(groups.items(), key=lambda pair: (len(pair[0]), pair[0]))]
+
+    def unblock(self, group):
+        if not qq(group):
+            raise ValueError("群号不正确")
+        # Preserve unrelated entries and never overwrite another profile's list.
+        profiles = [(profile, self.entries(profile)) for profile in self.profiles()]
+        removed = 0
+        for profile, entries in profiles:
+            original = entries[:]
+            filtered = [entry for entry in original if self.group_from_entry(entry) != group]
+            if filtered == original:
+                continue
+            entries[:] = filtered
+            try:
+                profile.save_config()
+            except Exception:
+                entries[:] = original
+                raise
+            removed += len(original) - len(filtered)
+        return removed
 
     def add(self, group):
         # No await between reading and saving: other event-loop tasks cannot
@@ -106,12 +151,26 @@ class GroupGuard:
                 return True
             if not user or user == bot:
                 return True
+            if self.known_invite is not None and self.known_invite(raw):
+                return True
+        if joined:
+            self._join_seen.update(key for key in self._invite_inflight if key[1:3] == (bot, group))
+        if joined and self.resolved_invite is not None:
+            try:
+                self.resolved_invite(group, bot)
+            except Exception:
+                self.logger.exception("Airi 群邀请：清理已入群请求失败")
         blocked = self.blocked(group, platform)
         if invite and blocked and not self.enabled("reject_reentry"):
             # Never auto-approve a native-blacklisted group, even if active rejection is off.
+            if self.pending_invite is not None:
+                await self.pending_invite(adapter, raw, "blocked")
             return True
         if invite and not blocked and self.auto_accept_invites():
             return await self._process_invite(adapter, raw, group, bot, approve=True)
+        if invite and not blocked and self.pending_invite is not None:
+            await self.pending_invite(adapter, raw, "pending")
+            return True
         if not blocked or not self.enabled("reject_reentry"):
             return False
         try:
@@ -141,6 +200,8 @@ class GroupGuard:
                 self.logger.warning("Airi 群邀请：SnowLuma 审批凭据与事件不匹配")
                 return True
         key = (str(adapter.meta().id), bot, group, flag)
+        if self.known_invite is not None and self.known_invite(raw):
+            return True
         if key in self._invite_results or key in self._invite_inflight:
             return True
         self._invite_inflight.add(key)
@@ -149,12 +210,35 @@ class GroupGuard:
             if not approve:
                 params["reason"] = "该群已在 AstrBot 黑名单中"
             await adapter.bot.call_action("set_group_add_request", **params)
+            if self.invite_history is not None:
+                try:
+                    await self.invite_history(adapter,raw,"approved" if approve else "rejected")
+                except Exception:
+                    self.logger.exception("Airi 群邀请：保存处理历史失败")
+            elif self.resolved_invite is not None:
+                try:
+                    self.resolved_invite(group, bot, flag)
+                except Exception:
+                    self.logger.exception("Airi 群邀请：清理已处理请求失败")
             self.logger.info(f"Airi 群邀请：群 {group} {'已提交同意' if approve else '已拒绝'}")
         except Exception:
             # The upstream may have acted before the response was lost; do not
             # automatically retry or fall through to a second approval handler.
             self.logger.exception(f"Airi 群邀请：群 {group} 审批接口失败，需人工核查")
+            if self.pending_invite is not None:
+                await self.pending_invite(adapter, raw, "uncertain")
+            if self.invite_history is not None:
+                try:
+                    await self.invite_history(adapter,raw,"uncertain")
+                except Exception:
+                    self.logger.exception("Airi 群邀请：保存异常历史失败")
         finally:
+            if key in self._join_seen and self.resolved_invite is not None:
+                try:
+                    self.resolved_invite(group,bot)
+                except Exception:
+                    self.logger.exception("Airi 群邀请：保存并发入群确认失败")
+            self._join_seen.discard(key)
             self._invite_inflight.discard(key)
             self._invite_results[key] = None
             if len(self._invite_results) > 2048:
