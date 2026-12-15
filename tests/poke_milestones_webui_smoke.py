@@ -42,6 +42,10 @@ MOCK_SDK = r"""
   };
   const state = {
     settings:{
+      sticker_trigger_enabled:false, sticker_trigger_count:5, sticker_trigger_command:"/抽表情", sticker_trigger_interval_sec:60, sticker_trigger_cooldown_sec:30, sticker_trigger_probability:100, sticker_trigger_groups:[], sticker_trigger_cross_users:true,
+      image_summary_enabled:false, image_summary_probability:100, image_summary_rules:["[Airi 的图片]|1","[Airi 的表情包]|1"],
+      auto_accept_group_invite:false,group_guard_auto_blacklist:true,group_guard_reject_reentry:true,group_guard_notify_admin:true,
+      poke_background_source:"gallery",poke_background_light_category:"AI绘图亮",poke_background_dark_category:"AI绘图暗",poke_background_day_start:"06:00",poke_background_night_start:"18:00",poke_background_fallback:true,poke_background_avoid_repeat:true,poke_background_light_opacity:59,poke_background_dark_opacity:59,
       self_mention_wakeup_enabled:true, at_command_suppress_llm_enabled:true,
       at_command_external_rules:[], ignore_official_qq_bots_enabled:true,
       keyword_wakeup_enabled:false, keyword_wakeup_private_enabled:false,
@@ -67,6 +71,7 @@ MOCK_SDK = r"""
       seen_count:10,pending_count:2,initialized_count:2,liked:1,failed:0,
       dry_count:0,last_scan:"2026-11-27 18:00:00",last_error:"",suspended_seconds:0},
     poke_ranks:ranks,
+    group_blacklist:{available:true,groups:[]},gallery_categories:["AI绘图亮","AI绘图暗"],invite_history:[],invite_history_count:0,
     pending_requests:[{request_id:"A001",kind:"friend",user_id:"12345678901",
       nickname:"测试申请人",comment:"<img src=x onerror=alert(1)>",
       created_at:"2026-11-27 18:00:00"}]
@@ -636,6 +641,9 @@ def test_other_side_effects_and_preserved_draft(browser: Browser, url: str):
         assert frame.evaluate("qa.state().settings.keyword_wakeup_words") == []
 
         nav(frame, "requests")
+        card = frame.locator("#requests-table details").first
+        expect(card).not_to_have_attribute("open", "")
+        card.locator("summary").click()
         approve = frame.locator('[data-request-approve="A001"]')
         old_count = len(posts(frame))
         approve.click()
@@ -821,6 +829,9 @@ def test_chibi_accents_are_embedded_and_do_not_obstruct(browser: Browser, url: s
         page.set_viewport_size({"width": 1100, "height": 700})
         expect(frame.locator(".chibi-wave")).not_to_be_visible()
         nav(frame, "requests")
+        card = frame.locator("#requests-table details").first
+        expect(card).not_to_have_attribute("open", "")
+        card.locator("summary").click()
         approve = frame.locator('[data-request-approve="A001"]')
         expect(approve).to_be_enabled()
         assert not posts(frame)

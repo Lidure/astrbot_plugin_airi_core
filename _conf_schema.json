@@ -273,6 +273,58 @@
         "description": "Poke 排行榜单次显示上限",
         "hint": "限制日榜、周榜及历史榜命令 单次最多显示的人数，范围 10~100，默认 100。命令不填写人数时仍默认显示 15 人；请求人数超过上限时按该上限生成。",
         "default": 100
+      },
+      "poke_background_light_opacity": {
+        "type": "int",
+        "description": "亮色遮罩浓度（%）",
+        "hint": "40–90 的整数，默认 59。越低背景越清晰，同时可能降低文字对比度。仅调整榜单底板与排名行。",
+        "default": 59
+      },
+      "poke_background_dark_opacity": {
+        "type": "int",
+        "description": "暗色遮罩浓度（%）",
+        "hint": "40–90 的整数，默认 59。越低背景越清晰，同时可能降低文字对比度。仅调整榜单底板与排名行。",
+        "default": 59
+      },
+      "poke_background_source": {
+        "type": "string",
+        "description": "Poke 背景来源",
+        "options": [
+          "gallery",
+          "builtin"
+        ],
+        "hint": "gallery：从画廊分类实时读取；builtin：使用内置背景。",
+        "default": "gallery"
+      },
+      "poke_background_light_category": {
+        "type": "string",
+        "description": "亮色画廊分类",
+        "default": "AI绘图亮"
+      },
+      "poke_background_dark_category": {
+        "type": "string",
+        "description": "暗色画廊分类",
+        "default": "AI绘图暗"
+      },
+      "poke_background_day_start": {
+        "type": "string",
+        "description": "亮色开始时间（北京时间 HH:MM）",
+        "default": "06:00"
+      },
+      "poke_background_night_start": {
+        "type": "string",
+        "description": "暗色开始时间（北京时间 HH:MM）",
+        "default": "18:00"
+      },
+      "poke_background_fallback": {
+        "type": "bool",
+        "description": "画廊异常时使用内置背景",
+        "default": true
+      },
+      "poke_background_avoid_repeat": {
+        "type": "bool",
+        "description": "随机轮换避免连续重复",
+        "default": true
       }
     }
   },

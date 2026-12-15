@@ -22,6 +22,7 @@ if __package__:
     from .poke_milestones import PokeMilestoneStore
     from .poke_milestones_web import register_milestone_routes
     from .avatar_rank_renderer import render_poke_rank_image
+    from .rank_backgrounds import GALLERY_DEFAULTS, configure_rank_background, list_gallery_categories
     from .friend_requests import resolve_onebot_call_action
     from .friend_welcome import FriendWelcomeStore, parse_friend_add_notice
     from .config_sections import PATHS, migrate as migrate_settings, option
@@ -60,6 +61,7 @@ else:
     from poke_milestones import PokeMilestoneStore
     from poke_milestones_web import register_milestone_routes
     from avatar_rank_renderer import render_poke_rank_image
+    from rank_backgrounds import GALLERY_DEFAULTS, configure_rank_background, list_gallery_categories
     from friend_requests import resolve_onebot_call_action
     from friend_welcome import FriendWelcomeStore, parse_friend_add_notice
     from config_sections import PATHS, migrate as migrate_settings, option
@@ -481,6 +483,7 @@ class Main(Star):
         self._onebot_bot = None
         self._onebot_self_id = ""
         self._plugin_data_dir = self._get_plugin_data_dir()
+        self._configure_poke_background()
         self._friend_welcome_store = FriendWelcomeStore(
             self._plugin_data_dir / "friend_welcome.sqlite3"
         )
@@ -514,7 +517,12 @@ class Main(Star):
             from astrbot.core.platform.sources.aiocqhttp.aiocqhttp_platform_adapter import AiocqhttpAdapter
             guard = GroupGuard(self.context.astrbot_config_mgr,
                                lambda: self.config.get("group_guard", {}), logger,
-                               auto_accept_invites=lambda: self.config.get("request_settings", {}).get("auto_accept_group_invite", False) is True)
+                               auto_accept_invites=lambda: self.config.get("request_settings", {}).get("auto_accept_group_invite", False) is True,
+                               pending_invite=self._queue_group_invite,
+                               resolved_invite=self._request_approval.store.remove_group_invites,
+                               invite_history=self._record_invite_history,
+                               known_invite=self._request_approval.store.known_invite)
+            self._group_guard = guard
             self._group_guard_hook = GroupGuardHook(AiocqhttpAdapter, guard)
             self._request_approval.group_blocked = lambda group: (
                 guard.blocked(group))
@@ -567,12 +575,19 @@ class Main(Star):
             " | Poke日榜切日: 04:00"
         )
 
+    def _configure_poke_background(self) -> None:
+        configure_rank_background(
+            self._plugin_data_dir.parent / "astrbot_plugin_airi_gallery" / "gallery",
+            {key: option(self.config, key, default) for key, default in GALLERY_DEFAULTS.items()},
+        )
+
     def console_state(self) -> dict[str, Any]:
         """Return a sanitized snapshot for the authenticated control-center view."""
         settings = {
             key: deepcopy(option(self.config, key, default))
             for key, default in {
                 **STICKER_DEFAULTS,
+                **GALLERY_DEFAULTS,
                 "image_summary_enabled": False,
                 "image_summary_probability": 100,
                 "image_summary_rules": list(DEFAULT_RULES),
@@ -594,6 +609,10 @@ class Main(Star):
                 "welcome_message": "你好！我是 Airi，很高兴加入这个群聊！",
                 "welcome_images": [],
                 "auto_accept_friend_request": False,
+                "auto_accept_group_invite": False,
+                "group_guard_auto_blacklist": True,
+                "group_guard_reject_reentry": True,
+                "group_guard_notify_admin": True,
                 "friend_welcome_enabled": False,
                 "request_approval_enabled": False,
                 "request_approval_qq": "",
@@ -661,9 +680,14 @@ class Main(Star):
                     "group_name": str(item.get("group_name", "")),
                     "comment": str(item.get("comment", "")),
                     "created_at": str(item.get("created_at", "")),
+                    "source": str(item.get("source", "")),
+                    "status": str(item.get("status", "pending")),
+                    "group_profile": self._request_approval.public_group_profile(item),
                 })
         return {
             "settings": settings,
+            "group_blacklist": self.console_group_blacklist(),
+            "gallery_categories": list_gallery_categories(self._plugin_data_dir.parent / "astrbot_plugin_airi_gallery" / "gallery"),
             "poke_ranks": self._console_poke_ranks.snapshot(self._poke_store),
             "runtime": {
                 "plugin_loaded": True,
@@ -683,7 +707,60 @@ class Main(Star):
             },
             "qzone": qzone,
             "pending_requests": pending_requests,
+            "invite_history": [
+                {**{k: str(item.get(k) or "") for k in ("request_id","kind","group_id","group_name","user_id","nickname","created_at","source","outcome","method","processed_at","joined_at")},
+                 "group_profile": self._request_approval.public_group_profile(item)}
+                for item in sorted(self._request_approval.store._data.get("history",{}).values(),
+                    key=lambda item: (item.get("processed_at") or item.get("created_at","")),reverse=True)[:100]
+                if isinstance(item,dict)
+            ],
+            "invite_history_count": len(self._request_approval.store._data.get("history",{})),
         }
+
+    async def _record_invite_history(self, adapter, raw, outcome):
+        item, _ = self._request_approval.queue_group_invite(raw,status="uncertain" if outcome=="uncertain" else "pending")
+        row = self._request_approval.store.record_group_result(item,outcome,"auto",remove_pending=outcome!="uncertain")
+        if row and not row.get("group_profile"):
+            try:
+                await self._request_approval.refresh_group_profile(row["request_id"],adapter.bot)
+            except Exception:
+                logger.warning("Airi 群邀请：历史群资料暂不可用")
+
+    async def _queue_group_invite(self, adapter, raw, status):
+        try:
+            item, created = self._request_approval.queue_group_invite(raw, status=status)
+        except Exception:
+            logger.exception("Airi 群邀请：保存待处理请求失败")
+            return
+        if not created:
+            return
+        try:
+            await self._request_approval.refresh_group_profile(item["request_id"], adapter.bot)
+        except Exception:
+            logger.warning("Airi 群邀请：群资料暂不可用，已保留邀请")
+        approval_qq = str(option(self.config, "request_approval_qq", "") or "").strip()
+        if option(self.config, "request_approval_enabled", False) and approval_qq.isascii() and approval_qq.isdigit():
+            try:
+                await adapter.bot.call_action("send_private_msg", self_id=int(raw["self_id"]),
+                    user_id=int(approval_qq), message=self._request_approval._group_message(item))
+            except Exception:
+                logger.exception("Airi 群邀请：通知失败，已保留 WebUI 待处理请求")
+
+    def console_group_blacklist(self):
+        guard = getattr(self, "_group_guard", None)
+        if guard is None:
+            return {"available": False, "groups": []}
+        try:
+            return {"available": True, "groups": guard.blacklist_snapshot()}
+        except Exception:
+            logger.exception("Airi 群保护：读取原生黑名单失败")
+            return {"available": False, "groups": []}
+
+    async def console_unblock_group(self, group):
+        guard = getattr(self, "_group_guard", None)
+        if guard is None:
+            raise RuntimeError("原生黑名单接口不可用")
+        return guard.unblock(group)
 
     async def console_poke_ranks(self) -> dict[str, Any]:
         bot = self._onebot_bot
@@ -767,6 +844,8 @@ class Main(Star):
             self.request_approval_qq = str(option(self.config, "request_approval_qq", "") or "").strip()
             self.poke_stats_enabled = bool(option(self.config, "poke_stats_enabled", True))
             self.poke_rank_max_limit = normalize_rank_max_limit(option(self.config, "poke_rank_max_limit", 100))
+            if any(key.startswith("poke_background_") for key in updates):
+                self._configure_poke_background()
             self.qzone_owner_qq = str(option(self.config, "qzone_owner_qq", "") or "").strip()
 
             liker = self._qzone_liker

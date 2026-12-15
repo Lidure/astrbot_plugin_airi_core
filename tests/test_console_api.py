@@ -70,6 +70,55 @@ class FakePlugin:
 
 
 class ConsoleApiTests(unittest.TestCase):
+    def test_request_profile_route_is_read_only_and_validates_request_id(self):
+        async def run():
+            context, plugin, web = FakeContext(), FakePlugin(), FakeWeb()
+            calls = []
+            async def refresh(request_id, bot):
+                calls.append((request_id,bot))
+            plugin._request_approval.refresh_group_profile = refresh
+            register_console_routes(context,"airi",plugin,web=web)
+            route=context.routes[("/airi/console/requests/profile","POST")]
+            for payload in ({"request_id":"A001","group_id":123},{"request_id":"bad"}):
+                web.request=FakeRequest(payload)
+                self.assertEqual((await route())["status_code"],400)
+            self.assertEqual(calls,[])
+            web.request=FakeRequest({"request_id":"A001"})
+            self.assertEqual((await route())["status_code"],200)
+            self.assertEqual(calls,[("A001",plugin._onebot_bot)])
+        asyncio.run(run())
+
+    def test_group_guard_settings_and_unblock_route(self):
+        keys = ("auto_accept_group_invite", "group_guard_auto_blacklist",
+                "group_guard_reject_reentry", "group_guard_notify_admin")
+        for key in keys:
+            self.assertEqual(validate_settings({key: True}), {key: True})
+            self.assertTrue(requires_confirmation({key: False}, {key: True}))
+            with self.assertRaises(ValueError):
+                validate_settings({key: 1})
+        async def run():
+            context, plugin, web = FakeContext(), FakePlugin(), FakeWeb()
+            calls = []
+            async def unblock(group):
+                calls.append(group)
+                return 2
+            plugin.console_unblock_group = unblock
+            register_console_routes(context, "airi", plugin, web=web)
+            route = context.routes[("/airi/console/groups/unblock", "POST")]
+            for payload, status in [
+                ({"group_id":"abc","confirm":True},400),
+                ({"group_id":"999","confirm":False},409),
+                ({"group_id":"999","confirm":True,"extra":True},400)]:
+                web.request = FakeRequest(payload)
+                self.assertEqual((await route())["status_code"], status)
+            self.assertEqual(calls, [])
+            web.request = FakeRequest({"group_id":"999","confirm":True})
+            result = await route()
+            self.assertEqual(result["status_code"],200)
+            self.assertEqual(result["body"]["removed"],2)
+            self.assertEqual(calls,["999"])
+        asyncio.run(run())
+
     def test_poke_ranks_route_is_read_only_and_returns_full_identity(self):
         async def run():
             context, plugin, web = FakeContext(), FakePlugin(), FakeWeb()
