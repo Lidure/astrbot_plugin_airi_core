@@ -406,7 +406,8 @@ ROUNDED_FONT_SCALE = 1.12
 def configure_rank_font(data_dir: Path) -> None:
     """Use the optional plugin-local rounded font, not global system fonts."""
     global _rank_font_path
-    _rank_font_path = Path(data_dir) / "fonts" / "KNMaiyuan-Regular.ttf"
+    shared = Path(data_dir).parent / "airi_shared" / "fonts" / "KNMaiyuan-Regular.ttf"
+    _rank_font_path = shared if shared.is_file() else Path(data_dir) / "fonts" / "KNMaiyuan-Regular.ttf"
     _load_rounded_font.cache_clear()
 
 
