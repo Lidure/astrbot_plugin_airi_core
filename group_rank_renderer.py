@@ -16,6 +16,7 @@ if __package__:
         RANK_HEADER_HEIGHT,
         _load_font,
         _draw_fitted_header_text,
+        draw_rank_count,
         _truncate_label,
         center_text_xy,
         draw_rank_header,
@@ -29,6 +30,7 @@ else:
         RANK_HEADER_HEIGHT,
         _load_font,
         _draw_fitted_header_text,
+        draw_rank_count,
         _truncate_label,
         center_text_xy,
         draw_rank_header,
@@ -149,7 +151,6 @@ def render_group_rank_image(
     small_font = _load_font(18)
     rank_font = _load_font(21, True)
     name_font = _load_font(25, True)
-    count_font = _load_font(27, True)
 
     glass_panel(image, (left, list_top, right, list_top + list_h), 28,
                 colors["panel"], colors["border"])
@@ -203,11 +204,8 @@ def render_group_rank_image(
             draw_rank_track(image, (bar_left, y + 25, bar_right, y + 37),
                             colors, count / max_count, position <= 3)
             text = f"{count} 次"
-            cb = draw.textbbox((0, 0), text, font=count_font)
-            draw.text(
-                (right - 44 - cb[2], y + 30 - (cb[3] + cb[1]) // 2),
-                text, font=count_font, fill=colors["count"]
-            )
+            draw_rank_count(draw, text, right - 44, y + 30,
+                            right - 44 - bar_right - 6, colors["count"])
 
     temp_output = output.with_name(output.stem + ".tmp" + output.suffix)
     image.save(temp_output, format="PNG", optimize=True)

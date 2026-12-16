@@ -399,6 +399,8 @@ class PokeStatsStore:
 
 
 _rank_font_path: Path | None = None
+# Maiyuan has a smaller visible glyph area than the original Noto CJK.
+ROUNDED_FONT_SCALE = 1.12
 
 
 def configure_rank_font(data_dir: Path) -> None:
@@ -417,7 +419,7 @@ def _load_font(size: int, bold: bool = False, text: str | None = None):
     """Use a rounded face when installed; preserve the original fallback."""
     if _rank_font_path is not None:
         try:
-            font = _load_rounded_font(str(_rank_font_path), size)
+            font = _load_rounded_font(str(_rank_font_path), max(1, round(size * ROUNDED_FONT_SCALE)))
             if text is not None:
                 missing = font.getmask("\U0010ffff")
                 signature = (missing.size, bytes(missing))
@@ -577,6 +579,17 @@ def draw_rank_header(
                              bold=True, center_y=True)
 
 
+def draw_rank_count(draw, text, right, center_y, max_width, color):
+    """Right-align the count while keeping the progress track unobstructed."""
+    for size in range(27, 0, -1):
+        font = _load_font(size, True, text)
+        box = draw.textbbox((0, 0), text, font=font)
+        if box[2] - box[0] <= max_width:
+            break
+    draw.text((right - box[2], center_y - (box[3] + box[1]) // 2),
+              text, font=font, fill=color)
+
+
 def build_rank_footer_stats(summary: dict[str, Any], rank_limit: int) -> list[tuple[str, str]]:
     """Build the three compact footer stats shown on ranking cards."""
     total = int(summary.get("total_pokes", 0))
@@ -656,7 +669,6 @@ def render_poke_rank_image(
     small_font = _load_font(18, False)
     rank_font = _load_font(21, True)
     body_font = _load_font(25, True)
-    count_font = _load_font(27, True)
 
     list_top = top_margin + header_h + gap
     glass_panel(image, (left, list_top, right, list_top + list_h), 28, colors["panel"], colors["border"])
@@ -704,8 +716,8 @@ def render_poke_rank_image(
                             colors, int(count) / max_count, index <= 3)
 
             count_text = f"{int(count)} 次"
-            cb = draw.textbbox((0, 0), count_text, font=count_font)
-            draw.text((right - 44 - cb[2], y + 30 - (cb[3] + cb[1]) // 2), count_text, font=count_font, fill=colors["count"])
+            draw_rank_count(draw, count_text, right - 44, y + 30,
+                            right - 44 - bar_right - 6, colors["count"])
 
     current_y = list_top + list_h + gap
 
