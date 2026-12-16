@@ -398,8 +398,46 @@ class PokeStatsStore:
         )
 
 
+_rank_font_path: Path | None = None
+# Maiyuan has a smaller visible glyph area than the original Noto CJK.
+ROUNDED_FONT_SCALE = 1.12
+
+
+def configure_rank_font(data_dir: Path) -> None:
+    """Use the optional plugin-local rounded font, not global system fonts."""
+    global _rank_font_path
+    shared = Path(data_dir).parent / "airi_shared" / "fonts" / "KNMaiyuan-Regular.ttf"
+    _rank_font_path = shared if shared.is_file() else Path(data_dir) / "fonts" / "KNMaiyuan-Regular.ttf"
+    _load_rounded_font.cache_clear()
+
+
 @lru_cache(maxsize=32)
-def _load_font(size: int, bold: bool = False):
+def _load_rounded_font(path: str, size: int):
+    return ImageFont.truetype(path, size=size)
+
+
+def _load_font(size: int, bold: bool = False, text: str | None = None):
+    """Use a rounded face when installed; preserve the original fallback."""
+    if _rank_font_path is not None:
+        try:
+            font = _load_rounded_font(str(_rank_font_path), max(1, round(size * ROUNDED_FONT_SCALE)))
+            if text is not None:
+                missing = font.getmask("\U0010ffff")
+                signature = (missing.size, bytes(missing))
+                for char in set(text):
+                    if char.isspace():
+                        continue
+                    mask = font.getmask(char)
+                    if not mask.getbbox() or (mask.size, bytes(mask)) == signature:
+                        return _load_system_font(size, bold)
+            return font
+        except (OSError, ValueError):
+            pass
+    return _load_system_font(size, bold)
+
+
+@lru_cache(maxsize=32)
+def _load_system_font(size: int, bold: bool = False):
     candidates = [
         "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc" if bold else "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
         "/usr/share/fonts/opentype/noto/NotoSansCJKSC-Bold.otf" if bold else "/usr/share/fonts/opentype/noto/NotoSansCJKSC-Regular.otf",
@@ -470,7 +508,7 @@ def _draw_fitted_header_text(
     """Fit actual glyph bounds to the reserved text area (rather than character count)."""
     text = str(text).replace("\n", " ").replace("\r", " ")
     for font_size in range(size, min_size - 1, -1):
-        font = _load_font(font_size, bold)
+        font = _load_font(font_size, bold, text)
         bbox = draw.textbbox((0, 0), text, font=font)
         if bbox[2] - bbox[0] <= max_width:
             break
@@ -511,13 +549,14 @@ def draw_rank_header(
     if labels:
         # Reserve the complete title at a legible size; allocate remaining width
         # according to actual label lengths, not equal-width columns.
-        title_font = _load_font(28, True)
+        title_font = _load_font(28, True, title)
         title_bbox = draw.textbbox((0, 0), title, font=title_font)
         budget = max(0, edge - x - (title_bbox[2] - title_bbox[0]) - 20 - 10 * len(labels))
         for size in range(24, 15, -1):
-            font = _load_font(size, True)
+            fonts = [_load_font(size, True, label) for label in labels]
             widths = [max(96, draw.textbbox((0, 0), label, font=font)[2] -
-                          draw.textbbox((0, 0), label, font=font)[0] + 28) for label in labels]
+                          draw.textbbox((0, 0), label, font=font)[0] + 28)
+                      for label, font in zip(labels, fonts)]
             if sum(widths) <= budget:
                 break
         if sum(widths) > budget:
@@ -539,6 +578,17 @@ def draw_rank_header(
     _draw_fitted_header_text(draw, title, x, center,
                              edge - x - (12 if labels else 6), 36, 24, title_color,
                              bold=True, center_y=True)
+
+
+def draw_rank_count(draw, text, right, center_y, max_width, color):
+    """Right-align the count while keeping the progress track unobstructed."""
+    for size in range(27, 0, -1):
+        font = _load_font(size, True, text)
+        box = draw.textbbox((0, 0), text, font=font)
+        if box[2] - box[0] <= max_width:
+            break
+    draw.text((right - box[2], center_y - (box[3] + box[1]) // 2),
+              text, font=font, fill=color)
 
 
 def build_rank_footer_stats(summary: dict[str, Any], rank_limit: int) -> list[tuple[str, str]]:
@@ -620,7 +670,6 @@ def render_poke_rank_image(
     small_font = _load_font(18, False)
     rank_font = _load_font(21, True)
     body_font = _load_font(25, True)
-    count_font = _load_font(27, True)
 
     list_top = top_margin + header_h + gap
     glass_panel(image, (left, list_top, right, list_top + list_h), 28, colors["panel"], colors["border"])
@@ -657,7 +706,9 @@ def render_poke_rank_image(
             else:
                 x = left + 102
                 display_name = _truncate_label(display_name)
-            draw.text((x, y + 13), display_name, font=body_font, fill=colors["name"])
+            _draw_fitted_header_text(draw, display_name, x, y + 30,
+                                     left + 420 - x - 14, 25, 18,
+                                     colors["name"], bold=True, center_y=True)
 
             bar_left = left + 420
             bar_right = right - 150
@@ -666,8 +717,8 @@ def render_poke_rank_image(
                             colors, int(count) / max_count, index <= 3)
 
             count_text = f"{int(count)} 次"
-            cb = draw.textbbox((0, 0), count_text, font=count_font)
-            draw.text((right - 44 - (cb[2] - cb[0]), y + 11), count_text, font=count_font, fill=colors["count"])
+            draw_rank_count(draw, count_text, right - 44, y + 30,
+                            right - 44 - bar_right - 6, colors["count"])
 
     current_y = list_top + list_h + gap
 
@@ -683,9 +734,12 @@ def render_poke_rank_image(
         else:
             target_name = _truncate_label(target_name, 16)
         query_text = f"{target_name}  累计 {int(target_user_count or 0)} 次"
-        qb = draw.textbbox((0, 0), query_text, font=body_font)
-        x = left + 205 if avatar_paths is not None else right - 30 - (qb[2] - qb[0])
-        draw.text((x, current_y + 27), query_text, font=body_font, fill=colors["count"])
+        query_font = _load_font(25, True, query_text)
+        qb = draw.textbbox((0, 0), query_text, font=query_font)
+        x = left + 205 if avatar_paths is not None else max(left + 142, right - 30 - (qb[2] - qb[0]))
+        _draw_fitted_header_text(draw, query_text, x, current_y + query_h // 2,
+                                 right - 30 - x, 25, 18, colors["count"],
+                                 bold=True, center_y=True)
 
     temp_output = output.with_name(output.stem + ".tmp" + output.suffix)
     image.save(temp_output, format="PNG", optimize=True)

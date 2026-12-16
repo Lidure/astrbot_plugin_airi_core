@@ -375,6 +375,8 @@ sudo apt install -y fonts-noto-cjk
 
 如果 AstrBot 运行在 Docker 中，还需确认容器能访问该字体。
 
+Poke 排行榜可选使用 [荆南麦圆体](https://github.com/maoken-fonts/KNMaiyuan)（SIL OFL 1.1）：将官方 `KNMaiyuan-Regular.ttf` 与许可证放到插件数据目录的 `fonts/` 子目录（通常为 `data/plugin_data/astrbot_plugin_airi_core/fonts/`），重载插件即可。麦圆体字号按字面视觉大小补偿约 12%，保留原榜单尺寸；未安装或昵称缺字时回退至原字体，不修改系统字体。
+
 </details>
 
 <details>
@@ -501,3 +503,5 @@ Poke 个人榜与群榜统一使用 84px 单行标题栏，仅保留榜单名称
 Poke 榜单顶部右侧展示被戳总次数、参与用户/群聊数及当前群排名（适用时），移除重复底部统计框；个人查询区保留。
 
 Poke 单行标题统计标签增加明确的被戳总数、参与用户/群聊、群排名文字，按照真实字宽分配空间。
+
+排行榜也优先读取 Airi 公共字体目录：插件数据目录同级的 `airi_shared/fonts/KNMaiyuan-Regular.ttf`。没有公共字体时仍支持插件独立字体，重载后生效。
