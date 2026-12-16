@@ -54,6 +54,7 @@ if __package__:
     )
     from .poke_stats import (
         PokeStatsStore,
+        configure_rank_font,
         extract_onebot_profile_name,
         parse_bot_poke_notice,
     )
@@ -93,6 +94,7 @@ else:
     )
     from poke_stats import (
         PokeStatsStore,
+        configure_rank_font,
         extract_onebot_profile_name,
         parse_bot_poke_notice,
     )
@@ -483,6 +485,7 @@ class Main(Star):
         self._onebot_bot = None
         self._onebot_self_id = ""
         self._plugin_data_dir = self._get_plugin_data_dir()
+        configure_rank_font(self._plugin_data_dir)
         self._configure_poke_background()
         self._friend_welcome_store = FriendWelcomeStore(
             self._plugin_data_dir / "friend_welcome.sqlite3"

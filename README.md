@@ -375,6 +375,8 @@ sudo apt install -y fonts-noto-cjk
 
 如果 AstrBot 运行在 Docker 中，还需确认容器能访问该字体。
 
+Poke 排行榜可选使用 [荆南麦圆体](https://github.com/maoken-fonts/KNMaiyuan)（SIL OFL 1.1）：将官方 `KNMaiyuan-Regular.ttf` 与许可证放到插件数据目录的 `fonts/` 子目录（通常为 `data/plugin_data/astrbot_plugin_airi_core/fonts/`），重载插件即可。未安装或昵称缺字时回退至原字体，不修改系统字体。
+
 </details>
 
 <details>

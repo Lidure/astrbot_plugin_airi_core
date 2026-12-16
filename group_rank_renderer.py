@@ -15,6 +15,7 @@ if __package__:
     from .poke_stats import (
         RANK_HEADER_HEIGHT,
         _load_font,
+        _draw_fitted_header_text,
         _truncate_label,
         center_text_xy,
         draw_rank_header,
@@ -27,6 +28,7 @@ else:
     from poke_stats import (
         RANK_HEADER_HEIGHT,
         _load_font,
+        _draw_fitted_header_text,
         _truncate_label,
         center_text_xy,
         draw_rank_header,
@@ -190,22 +192,20 @@ def render_group_rank_image(
             name = str(display_names.get(group_id) or "").strip()
             if not name:
                 name = "未知群聊"
-            draw.text(
-                (left + 170, y + 4), _truncate_label(name, 14),
-                font=name_font, fill=colors["name"]
-            )
-            draw.text(
-                (left + 172, y + 36), f"群号 {group_id}",
-                font=small_font, fill=colors["muted"]
-            )
+            _draw_fitted_header_text(draw, _truncate_label(name, 14),
+                                     left + 170, y + 20, 380, 25, 18,
+                                     colors["name"], bold=True, center_y=True)
+            _draw_fitted_header_text(draw, f"群号 {group_id}", left + 172,
+                                     y + 44, 380, 18, 14,
+                                     colors["muted"], center_y=True)
 
             bar_left, bar_right = left + 565, right - 148
             draw_rank_track(image, (bar_left, y + 25, bar_right, y + 37),
                             colors, count / max_count, position <= 3)
             text = f"{count} 次"
-            text_width = draw.textbbox((0, 0), text, font=count_font)[2]
+            cb = draw.textbbox((0, 0), text, font=count_font)
             draw.text(
-                (right - 44 - text_width, y + 11),
+                (right - 44 - cb[2], y + 30 - (cb[3] + cb[1]) // 2),
                 text, font=count_font, fill=colors["count"]
             )
 
