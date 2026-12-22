@@ -47,6 +47,7 @@ MOCK_SDK = r"""
       auto_accept_group_invite:false,group_guard_auto_blacklist:true,group_guard_reject_reentry:true,group_guard_notify_admin:true,
       poke_background_source:"gallery",poke_background_light_category:"AI绘图亮",poke_background_dark_category:"AI绘图暗",poke_background_day_start:"06:00",poke_background_night_start:"18:00",poke_background_fallback:true,poke_background_avoid_repeat:true,poke_background_light_opacity:59,poke_background_dark_opacity:59,
       self_mention_wakeup_enabled:true, at_command_suppress_llm_enabled:true,
+      self_mention_group_whitelist:[], self_mention_private_whitelist:[],
       at_command_external_rules:[], ignore_official_qq_bots_enabled:true,
       keyword_wakeup_enabled:false, keyword_wakeup_private_enabled:false,
       keyword_wakeup_words:[], keyword_wakeup_mode:"contains",

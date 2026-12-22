@@ -93,6 +93,7 @@ class FriendRequestPackageImportTests(unittest.TestCase):
             _install_stub(
                 f"{package_name}.poke_stats",
                 PokeStatsStore=object,
+                configure_rank_font=lambda *args, **kwargs: None,
                 extract_onebot_profile_name=lambda *args, **kwargs: "",
                 parse_bot_poke_notice=lambda raw: None,
             )

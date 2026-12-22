@@ -38,6 +38,7 @@ class AiriControlCenterViewTests(unittest.TestCase):
             "sticker_trigger_groups", "sticker_trigger_cross_users",
             "image_summary_enabled", "image_summary_probability", "image_summary_rules",
             "self_mention_wakeup_enabled", "at_command_suppress_llm_enabled",
+            "self_mention_group_whitelist", "self_mention_private_whitelist",
             "at_command_external_rules", "ignore_official_qq_bots_enabled",
             "keyword_wakeup_enabled", "keyword_wakeup_private_enabled",
             "keyword_wakeup_words", "keyword_wakeup_mode",
