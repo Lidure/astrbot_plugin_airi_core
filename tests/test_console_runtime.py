@@ -150,6 +150,8 @@ class ConsoleRuntimeTests(unittest.TestCase):
 
             await plugin.update_console_settings({
                 "self_mention_wakeup_enabled": False,
+                "self_mention_group_whitelist": ["11111"],
+                "self_mention_private_whitelist": ["22222"],
                 "at_command_external_rules": ["ww帮助"],
                 "keyword_wakeup_enabled": True,
                 "keyword_wakeup_private_enabled": True,
@@ -180,6 +182,8 @@ class ConsoleRuntimeTests(unittest.TestCase):
 
             self.assertTrue(plugin.config.saved)
             self.assertFalse(plugin.self_mention_wakeup_enabled)
+            self.assertEqual(plugin.self_mention_group_whitelist, frozenset({"11111"}))
+            self.assertEqual(plugin.self_mention_private_whitelist, frozenset({"22222"}))
             self.assertEqual(plugin.at_command_external_rules, ("ww帮助",))
             self.assertTrue(plugin.keyword_wakeup_enabled)
             self.assertTrue(plugin.keyword_wakeup_private_enabled)

@@ -10,7 +10,7 @@
 
 <p>
   <a href="https://github.com/Lidure/astrbot_plugin_airi_core/actions/workflows/tests.yml"><img src="https://github.com/Lidure/astrbot_plugin_airi_core/actions/workflows/tests.yml/badge.svg" alt="Tests" /></a>
-  <img src="https://img.shields.io/badge/version-v1.6.9-f08aab?style=flat" alt="Version v1.6.9" />
+  <img src="https://img.shields.io/badge/version-v1.6.25-f08aab?style=flat" alt="Version v1.6.25" />
   <img src="https://img.shields.io/badge/Python-3.10%20%7C%203.12-5575ad?style=flat" alt="Python 3.10 / 3.12 CI" />
   <img src="https://img.shields.io/badge/AstrBot-Plugin-805ad5?style=flat" alt="AstrBot Plugin" />
   <img src="https://img.shields.io/badge/OneBot-v11-49a6a6?style=flat" alt="OneBot v11" />
@@ -147,6 +147,10 @@
 
 如果同时启用自动同意好友与人工审批：**好友申请优先自动通过，群邀请仍进入人工审批**。SnowLuma 在部分版本中把好友申请转换为系统私聊文本，插件也提供相应兼容处理。
 
+### @Bot 群聊与私聊 LLM 白名单
+
+在「AI 对话与互动」配置中独立设置 `self_mention_group_whitelist`（群号）和 `self_mention_private_whitelist`（私聊用户 QQ 号）。留空均表示不限制。群聊只限制真实 @Bot 唤醒；私聊也只限制包含真实 @Bot 的消息，普通私聊 LLM 回复保持原样。白名单外的消息不会触发对应的默认 LLM 请求，但仍然可以使用插件命令。关键词唤醒继续使用其独立白名单。
+
 ### @Bot 命令只让节点回复，不额外唤醒 LLM
 
 **默认启用**「@Bot 命令只由节点回复（不唤醒 LLM）」`at_command_suppress_llm_enabled`。
@@ -213,7 +217,7 @@ ww帮助
 - **不抢占现有指令或 @ 唤醒**：`/xxx` 命令和真正 `@Bot` 的消息交给原有逻辑；群聊已被 AstrBot 唤醒的消息也不再触发关键词。私聊的原生唤醒标记会单独处理，保证关键词命中后只发起一次 LLM 请求。
 - 命中后**复用 AstrBot 当前会话、人格、图片输入与 LLM 提供商**；不额外添加 system prompt，也不把关键词偷偷替换成其他内容。
 - **没有关键词时即使打开开关也不会触发。**“包含模式”可能在日常对话中频繁命中并产生模型费用，建议按需设置白名单，必要时使用“前缀模式”。
-- 白名单只约束关键词唤醒功能，不会禁止用户使用其他插件命令、私聊正常回复或群聊 `@Bot`。
+- 关键词白名单只约束关键词唤醒功能，不会禁止用户使用其他插件命令、私聊正常回复或群聊 `@Bot`。
 
 ### QQ 空间自动点赞
 
@@ -408,6 +412,7 @@ Poke 排行榜可选使用 [荆南麦圆体](https://github.com/maoken-fonts/KNM
 
 | 版本 | 重点改进 |
 | :--- | :--- |
+| **v1.6.25** | 新增独立 @Bot 群聊/私聊 LLM 白名单，普通私聊、关键词唤醒与命令不受影响 |
 | **v1.6.9** | 连续动画表情触发命令，可设置数量、间隔、冷却、白名单和概率 |
 | **v1.6.8** | 全局 OneBot 图片/表情包外显，自定义多条文案、均匀或加权随机、总替换概率；控制中心在线保存 |
 | **v1.6.7** | 从画廊同步复古赛璐璐泳装、华丽舞台装、晚礼服、JK 制服四张插画；移除两张姿势异常背景，修正海边夜景手臂；45 款昼夜主题（20 亮、25 暗） |
