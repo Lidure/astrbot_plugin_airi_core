@@ -36,6 +36,7 @@ BOOL_KEYS = frozenset({
 })
 LIST_KEYS = frozenset({
     "sticker_trigger_groups",
+    "self_mention_group_whitelist", "self_mention_private_whitelist",
     "at_command_external_rules", "keyword_wakeup_words",
     "keyword_wakeup_group_whitelist", "keyword_wakeup_user_whitelist",
 })
@@ -182,7 +183,7 @@ def validate_settings(payload: Any) -> dict[str, Any]:
                 item = item.strip()
                 if not item:
                     continue
-                if key in {"keyword_wakeup_group_whitelist", "keyword_wakeup_user_whitelist", "sticker_trigger_groups"} and not (item.isascii() and item.isdecimal()):
+                if key in {"self_mention_group_whitelist", "self_mention_private_whitelist", "keyword_wakeup_group_whitelist", "keyword_wakeup_user_whitelist", "sticker_trigger_groups"} and not (item.isascii() and item.isdecimal()):
                     raise ValueError(f"{key} 只允许填写数字 QQ 号或群号")
                 folded = item.casefold()
                 if folded not in seen:

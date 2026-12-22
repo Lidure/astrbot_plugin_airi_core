@@ -159,6 +159,18 @@ class FakeEvent:
     def get_platform_id(self):
         return "onebot"
 
+    def get_platform_name(self):
+        return "aiocqhttp"
+
+    def is_private_chat(self):
+        return getattr(self, "private", False)
+
+    def get_sender_id(self):
+        return "789"
+
+    def get_group_id(self):
+        return "456"
+
     def should_call_llm(self, enabled):
         self.llm_count += 1
         self.call_llm = enabled
@@ -225,6 +237,39 @@ class MentionHandlerTests(unittest.IsolatedAsyncioTestCase):
 
     async def run_handler(self, e):
         return [result async for result in self.fn(self.plugin, e)]
+
+    async def test_self_mention_allowlists_are_independent_and_suppress_native_llm(self):
+        self.plugin.self_mention_group_whitelist = frozenset({"456"})
+        self.plugin.self_mention_private_whitelist = frozenset({"111"})
+        group = FakeEvent("你好", [At("123")])
+        self.assertEqual(len(await self.run_handler(group)), 1)
+        private = FakeEvent("你好", [At("123")])
+        private.private = True
+        self.assertEqual(await self.run_handler(private), [])
+        self.assertEqual(private.llm_count, 1)
+        self.assertTrue(private.call_llm)
+        self.plugin.self_mention_group_whitelist = frozenset({"999"})
+        self.plugin.self_mention_private_whitelist = frozenset({"789"})
+        group = FakeEvent("你好", [At("123")])
+        self.assertEqual(await self.run_handler(group), [])
+        self.assertTrue(group.call_llm)
+        private = FakeEvent("你好", [At("123")])
+        private.private = True
+        self.assertEqual(len(await self.run_handler(private)), 1)
+
+    async def test_allowlists_do_not_affect_non_mentions_or_other_platforms(self):
+        self.plugin.self_mention_group_whitelist = frozenset({"999"})
+        self.plugin.self_mention_private_whitelist = frozenset({"999"})
+        private = FakeEvent("你好", [Plain("你好")])
+        private.private = True
+        self.assertEqual(await self.run_handler(private), [])
+        self.assertEqual(private.llm_count, 0)
+        group = FakeEvent("你好", [At("456")])
+        self.assertEqual(await self.run_handler(group), [])
+        self.assertEqual(group.llm_count, 0)
+        other = FakeEvent("你好", [At("123")])
+        other.get_platform_name = lambda: "other"
+        self.assertEqual(len(await self.run_handler(other)), 1)
 
     async def test_at_with_text_and_direct_image_passes_multimodal_request(self):
         e = FakeEvent("这张是什么？", [At("123"), Image("/tmp/photo.png")])

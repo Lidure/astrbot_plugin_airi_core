@@ -413,6 +413,8 @@ class Main(Star):
         self.self_mention_wakeup_enabled = bool(
             option(self.config, "self_mention_wakeup_enabled", True)
         )
+        self.self_mention_group_whitelist = normalize_allowlist(option(self.config, "self_mention_group_whitelist", []))
+        self.self_mention_private_whitelist = normalize_allowlist(option(self.config, "self_mention_private_whitelist", []))
         self.at_command_suppress_llm_enabled = bool(
             option(self.config, "at_command_suppress_llm_enabled", True)
         )
@@ -555,6 +557,7 @@ class Main(Star):
                 logger.exception(f"Airi 控制中心 API 注册失败：{exc}")
         logger.info(
             f"Airi 核心工具已加载 | @唤醒: {'启用' if self.self_mention_wakeup_enabled else '未启用'}"
+            f" ({len(self.self_mention_group_whitelist)}群白名单, {len(self.self_mention_private_whitelist)}私聊QQ白名单)"
             f" | @命令免LLM: {'启用' if self.at_command_suppress_llm_enabled else '未启用'}"
             f" ({len(self.at_command_external_rules)}条外部规则)"
             f" | 忽略QQ官Bot唤醒: {'启用' if self.ignore_official_qq_bots_enabled else '未启用'}"
@@ -595,6 +598,8 @@ class Main(Star):
                 "image_summary_probability": 100,
                 "image_summary_rules": list(DEFAULT_RULES),
                 "self_mention_wakeup_enabled": True,
+                "self_mention_group_whitelist": [],
+                "self_mention_private_whitelist": [],
                 "at_command_suppress_llm_enabled": True,
                 "at_command_external_rules": [],
                 "ignore_official_qq_bots_enabled": True,
@@ -822,6 +827,8 @@ class Main(Star):
                     await asyncio.to_thread(save)
 
             self.self_mention_wakeup_enabled = bool(option(self.config, "self_mention_wakeup_enabled", True))
+            self.self_mention_group_whitelist = normalize_allowlist(option(self.config, "self_mention_group_whitelist", []))
+            self.self_mention_private_whitelist = normalize_allowlist(option(self.config, "self_mention_private_whitelist", []))
             self.at_command_suppress_llm_enabled = bool(option(self.config, "at_command_suppress_llm_enabled", True))
             self.at_command_external_rules = normalized_external_rules(option(self.config, "at_command_external_rules", []))
             self.ignore_official_qq_bots_enabled = bool(option(self.config, "ignore_official_qq_bots_enabled", True))
@@ -1492,7 +1499,7 @@ class Main(Star):
 
     @filter.event_message_type(filter.EventMessageType.ALL)
     async def on_self_mention(self, event: AstrMessageEvent):
-        """@ Bot wakeup, except QQ official bots identified by SnowLuma."""
+        """@ Bot wakeup, subject to QQ allowlists and official bot filtering."""
         self_id = str(event.get_self_id() or "")
         if not self_id:
             return
@@ -1503,6 +1510,21 @@ class Main(Star):
         )
         if not mentioned_self:
             return
+
+        # Apply QQ allowlists only to real self-mentions, leaving ordinary
+        # private messages and keyword wakeups to their existing handlers.
+        group_whitelist = getattr(self, "self_mention_group_whitelist", frozenset())
+        private_whitelist = getattr(self, "self_mention_private_whitelist", frozenset())
+        if (group_whitelist or private_whitelist) and event.get_platform_name() == "aiocqhttp":
+            if event.is_private_chat():
+                blocked = bool(private_whitelist and str(event.get_sender_id() or "").strip() not in private_whitelist)
+            else:
+                blocked = bool(group_whitelist and str(event.get_group_id() or "").strip() not in group_whitelist)
+            if blocked:
+                # Suppress the default provider too, but keep command dispatch.
+                event.should_call_llm(True)
+                logger.debug("Airi @/私聊 LLM 白名单未命中。")
+                return
 
         # Official QQ bots can @ this account, but must not wake an LLM,
         # including AstrBot's default provider path. Do this even when the

@@ -18,6 +18,7 @@ def _install_stub(name, **attrs):
 
 def load_main():
     original_modules = dict(sys.modules)
+    original_path = list(sys.path)
 
     class DummyLogger:
         def __init__(self):
@@ -91,6 +92,7 @@ def load_main():
     _install_stub(
         "poke_stats",
         PokeStatsStore=object,
+        configure_rank_font=lambda *args, **kwargs: None,
         extract_onebot_profile_name=lambda *args, **kwargs: "",
         parse_bot_poke_notice=lambda raw: None,
     )
@@ -100,15 +102,19 @@ def load_main():
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     assert spec.loader is not None
-    spec.loader.exec_module(module)
-
     def cleanup():
-        sys.path[:] = [entry for entry in sys.path if entry != str(ROOT)]
+        sys.path[:] = original_path
         for name in list(sys.modules):
             if name not in original_modules:
                 sys.modules.pop(name, None)
         for name, value in original_modules.items():
             sys.modules[name] = value
+
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        cleanup()
+        raise
 
     return module, logger, cleanup
 

@@ -136,6 +136,8 @@ class ConsoleApiTests(unittest.TestCase):
     def test_validate_accepts_supported_fields_and_normalizes_lists(self):
         result = validate_settings({
             "self_mention_wakeup_enabled": True,
+            "self_mention_group_whitelist": ["111", "111"],
+            "self_mention_private_whitelist": ["222"],
             "keyword_wakeup_words": [" Airi ", "airi", "小浅子"],
             "keyword_wakeup_mode": "prefix",
             "keyword_wakeup_group_whitelist": ["12345", "12345"],
@@ -144,6 +146,8 @@ class ConsoleApiTests(unittest.TestCase):
         })
         self.assertEqual(result["keyword_wakeup_words"], ["Airi", "小浅子"])
         self.assertEqual(result["keyword_wakeup_group_whitelist"], ["12345"])
+        self.assertEqual(result["self_mention_group_whitelist"], ["111"])
+        self.assertEqual(result["self_mention_private_whitelist"], ["222"])
         self.assertEqual(result["keyword_wakeup_mode"], "prefix")
 
     def test_validate_rejects_unknown_types_ranges_and_invalid_ids(self):
@@ -152,6 +156,8 @@ class ConsoleApiTests(unittest.TestCase):
             {"self_mention_wakeup_enabled": 1},
             {"mute_duration_min": 0},
             {"keyword_wakeup_group_whitelist": ["abc"]},
+            {"self_mention_group_whitelist": ["abc"]},
+            {"self_mention_private_whitelist": ["abc"]},
             {"keyword_wakeup_mode": "regex"},
             {"keyword_wakeup_mode": ["prefix"]},
             {"request_approval_qq": "abc"},

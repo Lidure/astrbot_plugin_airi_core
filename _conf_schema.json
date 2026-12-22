@@ -10,6 +10,24 @@
         "hint": "开启后，在 QQ/OneBot 群聊中 @Bot 并附带消息内容时，会绕过 provider wake prefix，复用当前会话触发 LLM。不会额外注入 system prompt。",
         "default": true
       },
+      "self_mention_group_whitelist": {
+        "type": "list",
+        "description": "@Bot 群聊 LLM 白名单",
+        "hint": "填写允许 @Bot 唤醒 LLM 的群号，一行一个。留空不限制；白名单外的 @Bot 不调用 LLM，普通命令仍可运行。关键词唤醒使用独立白名单。",
+        "default": [],
+        "items": {
+          "type": "string"
+        }
+      },
+      "self_mention_private_whitelist": {
+        "type": "list",
+        "description": "@Bot 私聊 LLM 白名单",
+        "hint": "填写允许在私聊中真实 @Bot 唤醒 LLM 的用户 QQ 号，一行一个。留空不限制；普通私聊回复、关键词唤醒和插件命令不受影响。",
+        "default": [],
+        "items": {
+          "type": "string"
+        }
+      },
       "at_command_suppress_llm_enabled": {
         "type": "bool",
         "description": "@Bot 命令只由节点回复（不唤醒 LLM）",

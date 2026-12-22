@@ -36,6 +36,8 @@
           <label class="check"><input type="checkbox" data-key="keyword_wakeup_private_enabled"><span><strong>私聊关键词唤醒</strong><small>独立控制 QQ 私聊关键词触发。</small></span></label>
         </div>
         <div class="form-grid" style="margin-top:16px">
+          <div class="field"><label for="at-group-whitelist">@Bot 群聊 LLM 白名单</label><textarea id="at-group-whitelist" data-key="self_mention_group_whitelist" data-list placeholder="群号，一行一个"></textarea><small>留空不限；白名单外 @Bot 不唤醒 LLM，命令仍可用。</small></div>
+          <div class="field"><label for="at-private-whitelist">@Bot 私聊 LLM 白名单</label><textarea id="at-private-whitelist" data-key="self_mention_private_whitelist" data-list placeholder="QQ 号，一行一个"></textarea><small>留空不限；只限制真实 @Bot，普通私聊和关键词不受影响。</small></div>
           <div class="field full"><label for="external-rules">外部节点 @Bot 命令规则</label><textarea id="external-rules" data-key="at_command_external_rules" data-list placeholder="ww帮助
 =manohelp
 ^ww"></textarea><small>一行一条。普通规则匹配命令或后接空格参数；= 表示完整匹配；^ 表示前缀匹配（可能误拦正常聊天）。</small></div>
